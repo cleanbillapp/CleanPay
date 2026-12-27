@@ -206,12 +206,25 @@
   .cf-itembox { padding:12px; border:1.5px dashed var(--border); border-radius:10px; margin-bottom:8px; }
   .cf-result { margin-top:4px; padding:12px; border-radius:10px; background:var(--navy); color:#fff; font-size:18px; font-weight:700; overflow-wrap:anywhere; }
   .cf-result.ng { background:var(--sky-light); color:var(--navy); font-size:13px; }
+  .set-fold { padding:0; }
+  .set-fold label { text-transform:none; }
+  .set-fold > summary { list-style:none; cursor:pointer; padding:16px 40px 16px 18px; position:relative; }
+  .set-fold > summary::-webkit-details-marker { display:none; }
+  .set-fold > summary::after { content:'›'; position:absolute; right:18px; top:50%; transform:translateY(-50%) rotate(90deg); font-size:22px; color:var(--gray); transition:transform .2s; }
+  .set-fold[open] > summary::after { transform:translateY(-50%) rotate(-90deg); }
+  .sf-title { display:block; font-size:14px; font-weight:700; color:var(--navy); }
+  .sf-desc { display:block; font-size:11.5px; color:var(--text-sub); margin-top:2px; }
+  .sf-body { padding:2px 18px 18px; }
+  .sf-sub { font-size:12.5px; font-weight:700; color:var(--navy); margin:16px 0 8px; padding-top:12px; border-top:1px dashed var(--border); }
   .btn:disabled { opacity:.6; cursor:default; }
 
   /* PDF作成用（A4=794×1123px。画面外で画像化するため、画面には表示されません） */
   #pdfStage { position:fixed; left:-10000px; top:0; width:794px; background:#fff; pointer-events:none; }
   .pdf-page { position:relative; width:794px; height:1123px; box-sizing:border-box; padding:48px 40px 56px; background:#fff; color:#000; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif; }
-  .pdf-head { padding-bottom:16px; }
+  .pdf-head { padding-bottom:14px; display:flex; justify-content:space-between; align-items:flex-end; }
+  .pdf-app { display:flex; align-items:center; text-align:right; font-size:10px; line-height:1.6; color:#555; }
+  .pdf-app b { font-size:11px; color:#333; }
+  .pdf-app img { display:block; width:82.5px; height:82.5px; margin-left:8px; }
   .pdf-head h1 { font-size:22px; letter-spacing:2px; margin:0 0 6px; color:#000; }
   .pdf-period { font-size:13px; color:#333; }
   .pdf-page table { width:714px; table-layout:fixed; border-collapse:collapse; font-size:12px; }
@@ -417,7 +430,7 @@
     <div class="panel" id="monthCalcPanel" style="display:none">
       <div class="panel-title">🧮 ひと月分のまとめ計算</div>
       <div id="monthCalcList"></div>
-      <div class="hint">下の記録に出る歩合制の金額は、1件だけで計算した目安です。</div>
+      <div class="hint">「目安」と付いた記録の金額は、1件だけで計算したものです。</div>
     </div>
 
     <div class="panel">
@@ -485,7 +498,7 @@
     <div class="panel">
       <div class="panel-title">🧮 ひと月分をまとめて計算する</div>
       <div class="hint" style="line-height:1.9;">
-        元請けさんの計算が「ひと月分の売上と経費をまとめてから%を掛ける」形のときは、設定タブの「歩合制の合計の出し方」で「ひと月分をまとめてから計算する」を選んでください。履歴タブの合計・グラフ・PDF・CSV・コピーが、まとめて計算した金額になります。<br><br>
+        元請けさんの計算が「ひと月分の売上と経費をまとめてから%を掛ける」形のときは、設定タブの「歩合制の合計の出し方」で「ひと月分をまとめてから計算する」を選んでください。履歴タブの合計・グラフ・PDF・CSV・コピーが、まとめて計算した金額になります。取引先ごとに分けたいときは「🏢 店舗名・会社名を管理」で選べます。<br><br>
         取引先・計算式・歩合率などの%が同じ記録どうしをまとめます。履歴タブの「🧮 ひと月分のまとめ計算」で内訳を確認できます。各記録に出る金額は、1件だけで計算した目安です。<br><br>
         自分の計算式に入れた決まった金額（例：−5,000）は、1件ごとではなく、まとめた分に対して1回だけ計算されます。「単価×台数」のように項目どうしを掛ける式は、まとめると金額が変わってしまうため、1件ごとに計算して合計します。
       </div>
@@ -609,23 +622,28 @@
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-title">⚙️ デフォルト設定</div>
-      <div class="form-row">
+    <details class="panel set-fold" id="fold-client">
+      <summary><span class="sf-title">🏢 店舗名・会社名を管理</span><span class="sf-desc">登録・削除、取引先ごとの合計の出し方</span></summary>
+      <div class="sf-body">
+      <div class="hint" style="margin-bottom:10px;">掛け持ちしているお仕事や、複数の元請けさんがいる場合に、記録を分けて管理できます。歩合制の合計の出し方も、取引先ごとに選べます（選ぶとすぐ保存されます）。</div>
+      <div class="form-row s1">
+        <div class="form-group">
+          <label>店舗名・会社名を追加</label>
+          <input type="text" id="new-client-name" placeholder="例：株式会社◯◯／◯◯管理">
+        </div>
+      </div>
+      <button class="btn btn-outline" id="btnAddClient" style="width:100%;margin-top:4px">＋ 追加</button>
+      <div class="client-mgmt-list" id="clientMgmtList"></div>
+      </div>
+    </details>
+
+    <details class="panel set-fold" id="fold-comm">
+      <summary><span class="sf-title">📊 歩合制の設定</span><span class="sf-desc">歩合率・計算式・合計の出し方</span></summary>
+      <div class="sf-body">
+      <div class="form-row s1">
         <div class="form-group">
           <label>デフォルト歩合率（%）</label>
           <input type="number" id="set-rate" placeholder="60">
-        </div>
-        <div class="form-group">
-          <label>デフォルト時給（円）</label>
-          <input type="number" id="set-hourly" placeholder="1200">
-        </div>
-      </div>
-      <div class="form-row s1">
-        <div class="form-group">
-          <label>締め日（毎月）</label>
-          <input type="number" id="set-closing" min="1" max="31" placeholder="未入力＝暦通り（1日〜末日）">
-          <div class="hint">例：20を入力すると「9月度」は8/21〜9/20として集計されます</div>
         </div>
       </div>
       <div class="form-row s1">
@@ -647,56 +665,16 @@
             <option value="each">1件ごとに計算して合計する</option>
             <option value="month">ひと月分をまとめてから計算する</option>
           </select>
-          <div class="hint">「ひと月分をまとめてから」は、締め日の期間ごとに売上・経費などを先に合計し、最後に%を掛けます（取引先・計算式・%が同じ記録どうしでまとめます）。過去の月の合計にも反映され、いつでも戻せます。</div>
+          <div class="hint">「ひと月分をまとめてから」は、締め日の期間ごとに売上・経費などを先に合計し、最後に%を掛けます（取引先・計算式・%が同じ記録どうしでまとめます）。過去の月の合計にも反映され、いつでも戻せます。取引先ごとに変えたい時は「🏢 店舗名・会社名を管理」で選べます。</div>
         </div>
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>深夜割増率（%）</label>
-          <input type="number" id="set-night-pct" placeholder="25">
-        </div>
+      <button class="btn btn-primary btn-save-settings" type="button" style="margin-top:6px">💾 設定を保存</button>
       </div>
-      <div class="form-row" style="margin-bottom:6px;">
-        <div class="form-group">
-          <label>深夜帯 開始</label>
-          <input type="time" id="set-night-start">
-        </div>
-        <div class="form-group">
-          <label>深夜帯 終了</label>
-          <input type="time" id="set-night-end">
-        </div>
-      </div>
-      <div class="hint" style="margin-bottom:10px;">時給制で出勤・退勤時刻を入力すると、この時間帯にかかった分だけ自動で割増計算します（目安：22:00〜5:00）。</div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>残業の基準時間（h/日）</label>
-          <input type="number" id="set-ot-threshold" placeholder="8" step="0.5">
-        </div>
-        <div class="form-group">
-          <label>残業割増率（%）</label>
-          <input type="number" id="set-ot-pct" placeholder="25">
-        </div>
-      </div>
-      <div class="hint" style="margin-bottom:10px;">実働時間（休憩を除く）がこの時間を超えた分は、法定外残業として自動で割増計算します（目安：1日8時間・割増25%）。深夜帯と重なる場合は、深夜割増と残業割増が合算されます。</div>
-      <label class="checkbox-row">
-        <input type="checkbox" id="set-use-bands">
-        時間帯ごとに時給を直接指定する（下の「時間帯別の時給」を使う）
-      </label>
-      <div class="form-row s1">
-        <div class="form-group">
-          <label>CleanTaxへ送る消費税率</label>
-          <select id="set-tax-rate">
-            <option value="10">10%</option>
-            <option value="8">8%（軽減税率）</option>
-            <option value="0">非課税・免税</option>
-          </select>
-        </div>
-      </div>
-      <button class="btn btn-primary" id="btnSaveSettings" style="margin-top:6px">💾 設定を保存</button>
-    </div>
+    </details>
 
-    <div class="panel" id="customFormulaPanel">
-      <div class="panel-title">🧩 自分の計算式</div>
+    <details class="panel set-fold" id="customFormulaPanel">
+      <summary><span class="sf-title">🧩 自分の計算式</span><span class="sf-desc">計算式の組み立て、項目を増やす</span></summary>
+      <div class="sf-body">
       <div class="hint" style="margin-bottom:10px;">ボタンを順番に押して、歩合制の計算式を自分で作れます。保存すると、入力タブの「計算式」の一番下に出てきます。</div>
       <div id="cfList"></div>
       <button class="btn btn-outline" id="cfNew" type="button" style="width:100%">＋ 新しい計算式を作る</button>
@@ -743,11 +721,56 @@
           <button class="btn btn-accent" id="cfSave" type="button" style="flex:1;">💾 保存</button>
         </div>
       </div>
-    </div>
+      </div>
+    </details>
 
-    <div class="panel">
-      <div class="panel-title">⏰ 時間帯別の時給</div>
-      <div class="hint" style="margin-bottom:10px;">上の「時間帯ごとに時給を直接指定する」をONにすると、ここで登録した時間帯が深夜割増より優先して使われます。登録していない時間帯は基本時給が使われます。</div>
+    <details class="panel set-fold" id="fold-hourly">
+      <summary><span class="sf-title">⏱️ 時給制の設定</span><span class="sf-desc">時給・深夜割増・残業・時間帯別の時給</span></summary>
+      <div class="sf-body">
+      <div class="form-row s1">
+        <div class="form-group">
+          <label>デフォルト時給（円）</label>
+          <input type="number" id="set-hourly" placeholder="1200">
+        </div>
+      </div>
+      <div class="sf-sub">深夜割増</div>
+      <div class="form-row s1">
+        <div class="form-group">
+          <label>深夜割増率（%）</label>
+          <input type="number" id="set-night-pct" placeholder="25">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>深夜帯 開始</label>
+          <input type="time" id="set-night-start">
+        </div>
+        <div class="form-group">
+          <label>深夜帯 終了</label>
+          <input type="time" id="set-night-end">
+        </div>
+      </div>
+      <div class="hint" style="margin-bottom:10px;">時給制で出勤・退勤時刻を入力すると、この時間帯にかかった分だけ自動で割増計算します（目安：22:00〜5:00）。</div>
+      <div class="sf-sub">残業</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>残業の基準時間（h/日）</label>
+          <input type="number" id="set-ot-threshold" placeholder="8" step="0.5">
+        </div>
+        <div class="form-group">
+          <label>残業割増率（%）</label>
+          <input type="number" id="set-ot-pct" placeholder="25">
+        </div>
+      </div>
+      <div class="hint" style="margin-bottom:10px;">実働時間（休憩を除く）がこの時間を超えた分は、法定外残業として自動で割増計算します（目安：1日8時間・割増25%）。深夜帯と重なる場合は、深夜割増と残業割増が合算されます。</div>
+      <div class="sf-sub">時間帯別の時給</div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="set-use-bands">
+        時間帯ごとに時給を直接指定する（下の「時間帯別の時給」を使う）
+      </label>
+      <button class="btn btn-primary btn-save-settings" type="button" style="margin-top:6px">💾 設定を保存</button>
+      <div style="height:16px"></div>
+      <div class="hint" style="margin-bottom:10px;">上のチェックをONにすると、ここで登録した時間帯が深夜割増より優先して使われます。登録していない時間帯は基本時給が使われます。</div>
       <div id="wageBandList"></div>
       <div class="form-row" style="margin-top:10px;">
         <div class="form-group">
@@ -770,23 +793,40 @@
         </div>
       </div>
       <button class="btn btn-outline" id="btnAddBand" type="button" style="width:100%;margin-top:4px">＋ 時間帯を追加</button>
-    </div>
+      </div>
+    </details>
 
-    <div class="panel">
-      <div class="panel-title">🏢 店舗名・会社名を管理</div>
-      <div class="hint" style="margin-bottom:10px;">掛け持ちしているお仕事や、複数の元請けさんがいる場合に、記録を分けて管理できます。</div>
+    <details class="panel set-fold" id="fold-out">
+      <summary><span class="sf-title">📤 締め日・PDF・連携</span><span class="sf-desc">締め日、PDFのQRコード、消費税率</span></summary>
+      <div class="sf-body">
       <div class="form-row s1">
         <div class="form-group">
-          <label>店舗名・会社名を追加</label>
-          <input type="text" id="new-client-name" placeholder="例：株式会社◯◯／◯◯管理">
+          <label>締め日（毎月）</label>
+          <input type="number" id="set-closing" min="1" max="31" placeholder="未入力＝暦通り（1日〜末日）">
+          <div class="hint">例：20を入力すると「9月度」は8/21〜9/20として集計されます</div>
         </div>
       </div>
-      <button class="btn btn-outline" id="btnAddClient" style="width:100%;margin-top:4px">＋ 追加</button>
-      <div class="client-mgmt-list" id="clientMgmtList"></div>
-    </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="set-pdf-qr">
+        PDFの右上にCleanPayのURLとQRコードを入れる
+      </label>
+      <div class="form-row s1">
+        <div class="form-group">
+          <label>CleanTaxへ送る消費税率</label>
+          <select id="set-tax-rate">
+            <option value="10">10%</option>
+            <option value="8">8%（軽減税率）</option>
+            <option value="0">非課税・免税</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-save-settings" type="button" style="margin-top:6px">💾 設定を保存</button>
+      </div>
+    </details>
 
-    <div class="panel">
-      <div class="panel-title">💾 バックアップ・復元</div>
+    <details class="panel set-fold" id="fold-backup">
+      <summary><span class="sf-title">💾 バックアップ・復元</span><span class="sf-desc">機種変更・再インストールに備えて保存</span></summary>
+      <div class="sf-body">
       <div class="hint" style="margin-bottom:10px;">機種変更やアプリの再インストールに備えて、記録をファイルとして保存・復元できます。</div>
       <div class="export-actions">
         <button class="btn btn-outline" id="btnBackupExport" type="button">📤 書き出す</button>
@@ -800,7 +840,8 @@
           <button class="btn btn-sm" id="btnImportConfirm" type="button" style="flex:1;background:var(--danger);color:#fff;">上書きして読み込む</button>
         </div>
       </div>
-    </div>
+      </div>
+    </details>
 
     <div class="panel">
       <div class="panel-title">🤝 仲間にも使ってもらおう！</div>
@@ -1163,7 +1204,12 @@
     return cfCompute(spec, { revenue: v('comm-revenue'), expense: v('comm-expense'), extra: v('comm-extra'), rate: v('comm-rate'), vals: cfReadItems(document.getElementById('comm-custom-items')) });
   }
   // ─── 歩合制の合計（1件ごと／ひと月分まとめて）───
-  function isMonthMode(){ return state.settings.commissionMode === 'month'; }
+  function isMonthMode(){ return state.settings.commissionMode === 'month'; }   // 共通の設定
+  // 取引先ごとの指定があればそれを、なければ共通の設定を使う
+  function isMonthClient(client){
+    var m = (state.settings.clientModes || {})[client || ''];
+    return m ? m === 'month' : isMonthMode();
+  }
   // まとめて計算してよい式か（円や数の項目どうしの掛け算・割り算があると、まとめると金額が変わる）
   function cfCanMerge(spec){
     var tk = spec.tokens, i = 0, ok = true;
@@ -1187,9 +1233,9 @@
   // 記録の合計を出す。まとめ計算のときは groups（内訳）と spread（各記録への割り振り。合計が必ず一致する）も返す
   function summarize(records){
     var res = { total: 0, types: { daily: 0, commission: 0, hourly: 0 }, groups: [], spread: {} };
-    var map = {}, month = isMonthMode();
+    var map = {};
     records.forEach(function(r){
-      if (!month || r.type !== 'commission' || r.revenue == null) {
+      if (!isMonthClient(r.client) || r.type !== 'commission' || r.revenue == null) {
         res.types[r.type] = (res.types[r.type] || 0) + r.amount;
         res.spread[r.id] = r.amount;
         return;
@@ -1336,9 +1382,21 @@
     list.innerHTML = '';
     clients.forEach(function(name){
       var chip = document.createElement('div');
-      chip.className = 'client-chip';
-      chip.innerHTML = '<span>' + escapeHtml(name) + '</span><button type="button">✕</button>';
-      chip.querySelector('button').addEventListener('click', function(){
+      chip.className = 'cf-row';
+      chip.style.width = '100%';
+      chip.innerHTML = '<div class="cf-main"><div class="cf-name" style="margin-bottom:6px">' + escapeHtml(name) + '</div>' +
+        '<select><option value="">共通の設定どおり（' + (isMonthMode() ? 'まとめて' : '1件ごと') + '）</option><option value="month">ひと月分をまとめてから計算</option><option value="each">1件ごとに計算して合計</option></select></div>' +
+        '<button class="btn btn-outline btn-sm" type="button">✕</button>';
+      var modeSel = chip.querySelector('select');
+      modeSel.value = (state.settings.clientModes || {})[name] || '';
+      modeSel.addEventListener('change', function(){
+        state.settings.clientModes = state.settings.clientModes || {};
+        if (this.value) state.settings.clientModes[name] = this.value; else delete state.settings.clientModes[name];
+        saveSettings();
+        renderHistory();
+        toast('合計の出し方を保存しました');
+      });
+      cfTwoTap(chip.querySelector('button'), function(){
         state.settings.clients = state.settings.clients.filter(function(c){ return c !== name; });
         saveSettings();
         renderClientMgmtList();
@@ -1676,19 +1734,23 @@
 
   // 初期値
   document.getElementById('calc-date').value = todayStr();
-  document.getElementById('set-rate').value = state.settings.rate || 60;
-  document.getElementById('set-hourly').value = state.settings.hourly || 1200;
-  document.getElementById('set-closing').value = state.settings.closingDay || '';
-  refreshFormulaOptions();
-  document.getElementById('set-formula').value = normFormula(state.settings.commissionFormula);
+  function fillSettingsForm(){
+    document.getElementById('set-rate').value = state.settings.rate || 60;
+    document.getElementById('set-hourly').value = state.settings.hourly || 1200;
+    document.getElementById('set-closing').value = state.settings.closingDay || '';
+    refreshFormulaOptions();
+    document.getElementById('set-formula').value = normFormula(state.settings.commissionFormula);
     document.getElementById('set-comm-mode').value = isMonthMode() ? 'month' : 'each';
-  document.getElementById('set-night-pct').value = (state.settings.nightPct != null) ? state.settings.nightPct : 25;
-  document.getElementById('set-night-start').value = state.settings.nightStart || '22:00';
-  document.getElementById('set-night-end').value = state.settings.nightEnd || '05:00';
-  document.getElementById('set-ot-threshold').value = (state.settings.otThresholdHours != null) ? state.settings.otThresholdHours : 8;
-  document.getElementById('set-ot-pct').value = (state.settings.otPct != null) ? state.settings.otPct : 25;
-  document.getElementById('set-use-bands').checked = !!state.settings.useWageBands;
-  document.getElementById('set-tax-rate').value = (state.settings.taxRateForCleanTax != null) ? state.settings.taxRateForCleanTax : 10;
+    document.getElementById('set-night-pct').value = (state.settings.nightPct != null) ? state.settings.nightPct : 25;
+    document.getElementById('set-night-start').value = state.settings.nightStart || '22:00';
+    document.getElementById('set-night-end').value = state.settings.nightEnd || '05:00';
+    document.getElementById('set-ot-threshold').value = (state.settings.otThresholdHours != null) ? state.settings.otThresholdHours : 8;
+    document.getElementById('set-ot-pct').value = (state.settings.otPct != null) ? state.settings.otPct : 25;
+    document.getElementById('set-use-bands').checked = !!state.settings.useWageBands;
+    document.getElementById('set-tax-rate').value = (state.settings.taxRateForCleanTax != null) ? state.settings.taxRateForCleanTax : 10;
+    document.getElementById('set-pdf-qr').checked = state.settings.pdfQr !== false;
+  }
+  fillSettingsForm();
   document.getElementById('comm-rate').value = state.settings.rate || 60;
   document.getElementById('hourly-wage').value = state.settings.hourly || '';
   document.getElementById('comm-formula').value = normFormula(state.settings.commissionFormula);
@@ -1887,7 +1949,8 @@
   }
 
   // 設定保存
-  document.getElementById('btnSaveSettings').addEventListener('click', function(){
+  document.querySelectorAll('.btn-save-settings').forEach(function(b){ b.addEventListener('click', saveSettingsForm); });
+  function saveSettingsForm(){
     var rate = parseFloat(document.getElementById('set-rate').value);
     var hourly = parseFloat(document.getElementById('set-hourly').value);
     var closing = parseInt(document.getElementById('set-closing').value, 10);
@@ -1906,6 +1969,7 @@
     state.settings.nightEnd = document.getElementById('set-night-end').value || '05:00';
     state.settings.otThresholdHours = isNaN(otThreshold) ? 8 : otThreshold;
     state.settings.otPct = isNaN(otPct) ? 25 : otPct;
+    state.settings.pdfQr = document.getElementById('set-pdf-qr').checked;
     state.settings.useWageBands = document.getElementById('set-use-bands').checked;
     var taxRateSel = parseInt(document.getElementById('set-tax-rate').value, 10);
     state.settings.taxRateForCleanTax = isNaN(taxRateSel) ? 10 : taxRateSel;
@@ -1916,9 +1980,10 @@
     updateExpenseVisibility();
     if (!document.getElementById('hourly-wage').value) document.getElementById('hourly-wage').value = state.settings.hourly;
     updateHourlyPreview();
+    renderClientMgmtList();
     renderHistory();
     toast('設定を保存しました');
-  });
+  }
 
   // 履歴の編集：記録に残した式（KEEP）と、今ある自分の計算式を選べるようにする
   function efSpec(r, v){ return v === 'KEEP' ? r.custom : cfSpec(v); }
@@ -2279,7 +2344,7 @@
       '<div class="rec-badge">' + typeIcon[r.type] + '</div>' +
       '<div class="rec-info"><div class="rec-title">' + escapeHtml(title) + pendingBadge + '</div>' +
       '<div class="rec-meta">' + r.date + (r.client ? ' ・ ' + escapeHtml(r.client) : '') + ' ・ ' + escapeHtml(r.detail) + '</div></div>' +
-      '<div class="rec-amount-col"><div class="rec-amount">' + (isMonthMode() && r.type === 'commission' ? '<span style="font-size:10px;font-weight:400;color:var(--text-sub)">目安 </span>' : '') + yen(r.amount) + '</div>' +
+      '<div class="rec-amount-col"><div class="rec-amount">' + (isMonthClient(r.client) && r.type === 'commission' ? '<span style="font-size:10px;font-weight:400;color:var(--text-sub)">目安 </span>' : '') + yen(r.amount) + '</div>' +
       '<button class="paid-chip ' + (r.paid ? 'paid' : 'unpaid') + '" type="button">' + (r.paid ? '✅ 入金済' : '🕒 未入金') + '</button></div>' +
       '<button class="rec-edit" title="編集">✏️</button>' +
       '<button class="rec-del" title="削除">🗑️</button>';
@@ -2556,11 +2621,11 @@
   document.getElementById('btnExportCsv').addEventListener('click', function(){
     var records = currentFilteredRecords();
     if (records.length === 0) { toast('書き出す記録がありません'); return; }
-    var rows = [['日付', '取引先', '種類', '内容', isMonthMode() ? '金額（円・歩合は1件ごとの目安）' : '金額（円）', 'メモ']];
+    var sumRes = summarize(records), total = sumRes.total;
+    var rows = [['日付', '取引先', '種類', '内容', sumRes.groups.length ? '金額（円・まとめ計算の歩合は1件ごとの目安）' : '金額（円）', 'メモ']];
     records.forEach(function(r){
       rows.push([r.date, r.client || '', typeMeta[r.type].label, r.detail, Math.round(r.amount), r.memo || '']);
     });
-    var sumRes = summarize(records), total = sumRes.total;
     sumRes.groups.forEach(function(g){
       rows.push(['', g.client, '歩合まとめ', g.recs.length + '件 ' + g.name + '：' + g.text + ' ＝ ' + yen(g.amount), '', '']);
     });
@@ -2587,6 +2652,8 @@
   // 履歴タブを表示した時点で裏でPDFを作っておき、ボタンを押したら共有（または保存）します。
   var H2C_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
   var JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+  var APP_URL = 'https://cleanbillapp.github.io/CleanPay/';
+  var APP_QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKUAAAClAQAAAAAVUAB3AAABUElEQVR42t1XMY7DMAxjLoPHPME/cT4WwAXysfQnfoJHD0F0lNrbuh2YoRqEJgtBiaRS2Ica+JK3B4BkHRhrr8YH5PGDT/X/t7AnQdOBLZv1LSezU4rWkdOx7EbcRw5cNRqBMLCc96Bxb/kebr63N5r/0u4tNPl0gXhTazLqWB7vcYYv1A5Y9obCli7MSrRjOX2cG0bxIU5dikZPe5ZUIxCzZNJOktwyQytUUn2mYjQXCIu0dsOqdsD2Wt6Y6G540/rNMayRlrUBVK1KeGwKx2kRI1OXJpfLIrlU7Iqm5cZUBjE2p+Uz7dBycyUSkm1ucXakyXU6wc1NV9tY1TlJbhFahV5QT/LvBiD58kydJX7fLqIBS9zuajfcboQm41H+XRJSsSC469Fc/AW1vZwnRuPFbj5Jr1m+t8irSOWi5fb65qLpKMy9mZ9Utd++8h/VL+YY9B37feGJAAAAAElFTkSuQmCC';   // APP_URL のQRコード
   var PDF_W = 794, PDF_H = 1123;              // A4（96dpi換算）
   var PDF_MAX_PIXELS = 15000000;              // iPhoneのcanvas上限（約1,670万）に収める
   var pdfState = { wantSig: null, builtSig: null, file: null, blob: null, name: '', building: false, failed: false, timer: null };
@@ -2596,8 +2663,8 @@
     return String(s).replace(/[\\\/:*?"<>|]/g, '_');
   }
   function pdfSignature(records){
-    return (isMonthMode() ? 'M|' : '') + currentPeriodLabel() + '|' + records.map(function(r){
-      return [r.date, r.client || '', r.type, r.detail, Math.round(r.amount)].join('~');
+    return (state.settings.pdfQr !== false ? 'Q|' : '') + currentPeriodLabel() + '|' + records.map(function(r){
+      return [isMonthClient(r.client) ? 'M' : '', r.date, r.client || '', r.type, r.detail, Math.round(r.amount)].join('~');
     }).join('|');
   }
   function setPdfBtn(mode){
@@ -2691,7 +2758,7 @@
 
     var stage = getPdfStage();
     var sumRes = summarize(records), total = sumRes.total, typeTotals = sumRes.types;
-    var groupHtml = sumRes.groups.length ? '<div class="pdf-breakdown" style="margin:0 0 10px;text-align:left"><b>歩合制：ひと月分のまとめ計算</b>（表の歩合制の金額は1件ごとの目安です）' +
+    var groupHtml = sumRes.groups.length ? '<div class="pdf-breakdown" style="margin:0 0 10px;text-align:left"><b>歩合制：ひと月分のまとめ計算</b>（この取引先の表の金額は、1件ごとの目安です）' +
       sumRes.groups.map(function(g){ return '<div>' + escapeHtml(g.title + '　' + g.name + '：' + g.text) + ' ＝ <b>' + yen(g.amount) + '</b></div>'; }).join('') + '</div>' : '';
 
     var colgroup = '<colgroup><col style="width:92px"><col style="width:118px"><col style="width:62px"><col style="width:344px"><col style="width:98px"></colgroup>';
@@ -2700,7 +2767,8 @@
       return '<tr><td>' + r.date + '</td><td>' + escapeHtml(r.client || '-') + '</td><td>' +
         typeMeta[r.type].label + '</td><td>' + escapeHtml(r.detail) + '</td><td class="pdf-amt">' + yen(r.amount) + '</td></tr>';
     });
-    var headHtml = '<div class="pdf-head"><h1>CleanPay 給料記録</h1><div class="pdf-period">' + escapeHtml(label) + '</div></div>';
+    var headHtml = '<div class="pdf-head"><div><h1>CleanPay 給料記録</h1><div class="pdf-period">' + escapeHtml(label) + '</div></div>' +
+      (state.settings.pdfQr !== false ? '<div class="pdf-app"><div><b>給料計算アプリ CleanPay</b><br>' + APP_URL + '</div><img src="' + APP_QR + '" alt=""></div>' : '') + '</div>';
     var footHtml = '<div class="pdf-foot">' + groupHtml + '<div class="pdf-total">合計：' + yen(total) + '</div>' +
       '<div class="pdf-breakdown">日当 ' + yen(typeTotals.daily) + ' ／ 歩合 ' + yen(typeTotals.commission) + ' ／ 時給 ' + yen(typeTotals.hourly) + '</div></div>';
 
@@ -2740,6 +2808,11 @@
       if (N > 1) h += '<div class="pdf-pageno">' + (p + 1) + ' / ' + N + '</div>';
       h += '</div>';
       stage.innerHTML = h;
+      var appEl = stage.querySelector('.pdf-app'), link = null;
+      if (appEl) {
+        var ab = appEl.getBoundingClientRect(), pb = stage.firstChild.getBoundingClientRect(), mm = 210 / PDF_W;
+        link = [(ab.left - pb.left) * mm, (ab.top - pb.top) * mm, ab.width * mm, ab.height * mm];
+      }
       var canvas = await window.html2canvas(stage.firstChild, {
         scale: scale, backgroundColor: '#ffffff', logging: false,
         windowWidth: PDF_W, windowHeight: PDF_H, scrollX: 0, scrollY: 0,
@@ -2753,6 +2826,7 @@
       if (sig !== pdfState.wantSig) return null;    // 表示内容が変わったら作り直しへ
       if (p > 0) pdf.addPage();
       pdf.addImage(img, 'JPEG', 0, 0, 210, 297);
+      if (link) pdf.link(link[0], link[1], link[2], link[3], { url: APP_URL });   // 画面で見る時はタップでも開ける
     }
     var blob = pdf.output('blob');
     var name = 'CleanPay_' + pdfSafeName(label) + '.pdf';
@@ -2907,12 +2981,8 @@
     saveSettings();
     pendingImportData = null;
     document.getElementById('importConfirmPanel').style.display = 'none';
-    document.getElementById('set-rate').value = state.settings.rate || 60;
-    document.getElementById('set-hourly').value = state.settings.hourly || 1200;
-    document.getElementById('set-closing').value = state.settings.closingDay || '';
-    refreshFormulaOptions();
-    document.getElementById('set-formula').value = normFormula(state.settings.commissionFormula);
-    document.getElementById('set-comm-mode').value = isMonthMode() ? 'month' : 'each';
+    fillSettingsForm();
+    renderWageBandList();
     document.getElementById('comm-formula').value = normFormula(state.settings.commissionFormula);
     document.getElementById('formulaHint').textContent = formulaHintText(document.getElementById('comm-formula').value);
     updateExpenseVisibility();
