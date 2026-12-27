@@ -414,6 +414,12 @@
       <div class="sum-breakdown" id="typeBreakdown"></div>
     </div>
 
+    <div class="panel" id="monthCalcPanel" style="display:none">
+      <div class="panel-title">🧮 ひと月分のまとめ計算</div>
+      <div id="monthCalcList"></div>
+      <div class="hint">下の記録に出る歩合制の金額は、1件だけで計算した目安です。</div>
+    </div>
+
     <div class="panel">
       <div class="panel-title">📈 直近6期間の推移</div>
       <div id="trendChart"></div>
@@ -474,6 +480,15 @@
         <li><b>D：(売上＋貰える経費−経費)×歩合率</b> ― 売上に貰える経費（元請けさんなどから受け取る分）を足し、かかった経費を引いてから歩合率を掛けます</li>
       </ol>
       <div class="hint">入力タブでその都度選べるほか、設定タブでよく使う式をデフォルトにしておくと便利です。</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">🧮 ひと月分をまとめて計算する</div>
+      <div class="hint" style="line-height:1.9;">
+        元請けさんの計算が「ひと月分の売上と経費をまとめてから%を掛ける」形のときは、設定タブの「歩合制の合計の出し方」で「ひと月分をまとめてから計算する」を選んでください。履歴タブの合計・グラフ・PDF・CSV・コピーが、まとめて計算した金額になります。<br><br>
+        取引先・計算式・歩合率などの%が同じ記録どうしをまとめます。履歴タブの「🧮 ひと月分のまとめ計算」で内訳を確認できます。各記録に出る金額は、1件だけで計算した目安です。<br><br>
+        自分の計算式に入れた決まった金額（例：−5,000）は、1件ごとではなく、まとめた分に対して1回だけ計算されます。「単価×台数」のように項目どうしを掛ける式は、まとめると金額が変わってしまうため、1件ごとに計算して合計します。
+      </div>
     </div>
 
     <div class="panel">
@@ -623,6 +638,16 @@
             <option value="D">(売上＋貰える経費−経費)×歩合率</option>
           </select>
           <div class="hint">A：経費を先に引いてから歩合率を掛けます／B：歩合分から経費（個人負担分）を後で引きます／C：経費は考慮せず売上×歩合率のみで計算します／D：売上に貰える経費を足し、経費を引いてから歩合率を掛けます</div>
+        </div>
+      </div>
+      <div class="form-row s1">
+        <div class="form-group">
+          <label>歩合制の合計の出し方</label>
+          <select id="set-comm-mode">
+            <option value="each">1件ごとに計算して合計する</option>
+            <option value="month">ひと月分をまとめてから計算する</option>
+          </select>
+          <div class="hint">「ひと月分をまとめてから」は、締め日の期間ごとに売上・経費などを先に合計し、最後に%を掛けます（取引先・計算式・%が同じ記録どうしでまとめます）。過去の月の合計にも反映され、いつでも戻せます。</div>
         </div>
       </div>
       <div class="form-row">
@@ -1137,6 +1162,96 @@
     var v = function(id){ return document.getElementById(id).value; };
     return cfCompute(spec, { revenue: v('comm-revenue'), expense: v('comm-expense'), extra: v('comm-extra'), rate: v('comm-rate'), vals: cfReadItems(document.getElementById('comm-custom-items')) });
   }
+  // ─── 歩合制の合計（1件ごと／ひと月分まとめて）───
+  function isMonthMode(){ return state.settings.commissionMode === 'month'; }
+  // まとめて計算してよい式か（円や数の項目どうしの掛け算・割り算があると、まとめると金額が変わる）
+  function cfCanMerge(spec){
+    var tk = spec.tokens, i = 0, ok = true;
+    function sums(id){ var it = CF_BASE.concat(spec.items).filter(function(x){ return x.id === id; })[0]; return !it || it.unit !== 'pct'; }
+    function op(list){ return i < tk.length && tk[i].t === 'o' && list.indexOf(tk[i].v) !== -1; }
+    function factor(){
+      var t = tk[i++];
+      if (!t || t.t === 'n') return false;
+      if (t.t === 'v') return sums(t.k);
+      var v = sum(); i++; return v;
+    }
+    function term(){
+      var v = factor();
+      while (op(['×', '÷'])) { var o = tk[i++].v, r = factor(); if (r && (v || o === '÷')) ok = false; v = v || r; }
+      return v;
+    }
+    function sum(){ var v = term(); while (op(['＋', '−'])) { i++; var r = term(); v = r || v; } return v; }
+    sum();
+    return ok;
+  }
+  // 記録の合計を出す。まとめ計算のときは groups（内訳）と spread（各記録への割り振り。合計が必ず一致する）も返す
+  function summarize(records){
+    var res = { total: 0, types: { daily: 0, commission: 0, hourly: 0 }, groups: [], spread: {} };
+    var map = {}, month = isMonthMode();
+    records.forEach(function(r){
+      if (!month || r.type !== 'commission' || r.revenue == null) {
+        res.types[r.type] = (res.types[r.type] || 0) + r.amount;
+        res.spread[r.id] = r.amount;
+        return;
+      }
+      var c = r.custom, pct = c ? c.items.filter(function(it){ return it.unit === 'pct'; }).map(function(it){ return cfNumOf((r.vals || {})[it.id]); }) : [];
+      var key = JSON.stringify([r.client || '', c ? [c.name, c.tokens] : (r.formula || 'A'), (!c || cfUses(c.tokens, 'rate')) ? r.rate : null, pct]);
+      if (!map[key]) { map[key] = { client: r.client || '', recs: [] }; res.groups.push(map[key]); }
+      map[key].recs.push(r);
+    });
+    res.groups.forEach(function(g){
+      var f = g.recs[0], c = f.custom;
+      var add = function(fn){ return g.recs.reduce(function(s, r){ return s + cfNumOf(fn(r)); }, 0); };
+      var each = add(function(r){ return r.amount; });
+      var rev = add(function(r){ return r.revenue; }), exp = add(function(r){ return r.expense; }), ext = add(function(r){ return r.extra; });
+      var amount = each, parts = [];
+      var p = function(name, val){ parts.push(name + val); };
+      if (c) {
+        var vals = {};
+        c.items.forEach(function(it){ vals[it.id] = it.unit === 'pct' ? cfNumOf((f.vals || {})[it.id]) : add(function(r){ return (r.vals || {})[it.id]; }); });
+        g.name = c.name;
+        g.each = !cfCanMerge(c);
+        if (!g.each) {
+          var v = cfEval(c.tokens, function(id){
+            if (id === 'revenue') return rev;
+            if (id === 'expense') return exp;
+            if (id === 'extra') return ext;
+            if (id === 'rate') return cfNumOf(f.rate) / 100;
+            var it = c.items.filter(function(x){ return x.id === id; })[0];
+            return it && it.unit === 'pct' ? vals[id] / 100 : (vals[id] || 0);
+          });
+          if (isFinite(v)) amount = Math.max(0, v); else g.each = true;
+        }
+        if (cfUses(c.tokens, 'revenue')) p('売上計', yen(rev));
+        if (cfUses(c.tokens, 'expense')) p('経費計', yen(exp));
+        if (cfUses(c.tokens, 'extra')) p('貰える経費計', yen(ext));
+        if (cfUses(c.tokens, 'rate')) p('歩合率', f.rate + '%');
+        c.items.forEach(function(it){ p(it.name + (it.unit === 'pct' ? '' : '計'), (it.unit === 'num' ? ' ' : '') + cfFmt(it.unit === 'num' ? Math.round(vals[it.id] * 1000) / 1000 : vals[it.id], it.unit)); });
+      } else {
+        var fm = f.formula || 'A';
+        g.name = fm === 'B' ? '売上×歩合率−経費' : fm === 'C' ? '売上×歩合率のみ' : fm === 'D' ? '(売上＋貰える経費−経費)×歩合率' : '(売上−経費)×歩合率';
+        amount = computeCommission(rev, exp, f.rate, fm, false, ext);
+        p('売上計', yen(rev));
+        if (fm === 'D') p('貰える経費計', yen(ext));
+        if (fm !== 'C') p('経費計', yen(exp));
+        p('歩合率', f.rate + '%');
+      }
+      var wait = g.recs.filter(function(r){ return r.pending; }).length;
+      g.amount = Math.round(amount);
+      g.text = (g.each ? '1件ごとに計算して合計（項目どうしを掛ける式のため）' : parts.join('／')) + (wait ? '（経費未入力' + wait + '件・仮）' : '');
+      g.title = (g.client || '取引先なし') + '・' + g.recs.length + '件';
+      res.types.commission += g.amount;
+      // 1件ごとの金額の比率で割り振る（端数もここで合わせる）
+      var run = 0, done = 0;
+      g.recs.forEach(function(r){
+        run += each > 0 ? r.amount / each : 1 / g.recs.length;
+        var upto = Math.round(g.amount * Math.min(1, run + 1e-12));
+        res.spread[r.id] = upto - done; done = upto;
+      });
+    });
+    res.total = Object.keys(res.types).reduce(function(s, k){ return s + res.types[k]; }, 0);
+    return res;
+  }
   function refreshFormulaOptions(){
     ['comm-formula', 'set-formula'].forEach(function(id){
       var sel = document.getElementById(id), cur = sel.value;
@@ -1566,6 +1681,7 @@
   document.getElementById('set-closing').value = state.settings.closingDay || '';
   refreshFormulaOptions();
   document.getElementById('set-formula').value = normFormula(state.settings.commissionFormula);
+    document.getElementById('set-comm-mode').value = isMonthMode() ? 'month' : 'each';
   document.getElementById('set-night-pct').value = (state.settings.nightPct != null) ? state.settings.nightPct : 25;
   document.getElementById('set-night-start').value = state.settings.nightStart || '22:00';
   document.getElementById('set-night-end').value = state.settings.nightEnd || '05:00';
@@ -1784,6 +1900,7 @@
     state.settings.hourly = isNaN(hourly) ? 1200 : hourly;
     state.settings.closingDay = (isNaN(closing) || closing < 1 || closing > 31) ? 0 : closing;
     state.settings.commissionFormula = formula;
+    state.settings.commissionMode = document.getElementById('set-comm-mode').value;
     state.settings.nightPct = isNaN(nightPct) ? 25 : nightPct;
     state.settings.nightStart = document.getElementById('set-night-start').value || '22:00';
     state.settings.nightEnd = document.getElementById('set-night-end').value || '05:00';
@@ -2075,7 +2192,7 @@
         if (clientFilter && clientFilter !== '__all__' && (r.client || '') !== clientFilter) return false;
         return true;
       });
-      var total = recs.reduce(function(s, r){ return s + r.amount; }, 0);
+      var total = summarize(recs).total;
       months.push({ label: (d.getMonth() + 1) + '月', total: total });
     }
     var max = Math.max.apply(null, months.map(function(m){ return m.total; })) || 1;
@@ -2107,16 +2224,21 @@
       if (clientFilter && clientFilter !== '__all__' && (r.client || '') !== clientFilter) return false;
       return true;
     });
-    var total = monthRecords.reduce(function(sum, r){ return sum + r.amount; }, 0);
+    var sumRes = summarize(monthRecords), total = sumRes.total;
     var hasPending = monthRecords.some(function(r){ return r.type === 'commission' && r.pending; });
     var unpaidRecords = monthRecords.filter(function(r){ return !r.paid; });
-    var unpaidTotal = unpaidRecords.reduce(function(s, r){ return s + r.amount; }, 0);
+    var unpaidTotal = unpaidRecords.reduce(function(s, r){ return s + sumRes.spread[r.id]; }, 0);
     document.getElementById('monthTotal').innerHTML = yen(total) + '<span>円</span>' +
       (hasPending ? '<span style="font-size:11px;color:#ffd76a;margin-left:8px;">※経費未確定あり</span>' : '') +
       (unpaidRecords.length > 0 ? '<span style="font-size:11px;color:#ff8a65;margin-left:8px;">未入金 ' + unpaidRecords.length + '件（' + yen(unpaidTotal) + '）</span>' : '');
 
-    var typeTotals = { daily: 0, commission: 0, hourly: 0 };
-    monthRecords.forEach(function(r){ typeTotals[r.type] = (typeTotals[r.type] || 0) + r.amount; });
+    var typeTotals = sumRes.types;
+    document.getElementById('monthCalcPanel').style.display = sumRes.groups.length ? '' : 'none';
+    document.getElementById('monthCalcList').innerHTML = sumRes.groups.map(function(g){
+      return '<div class="cf-row"><div class="cf-main"><div class="cf-name">' + escapeHtml(g.title) + '</div>' +
+        '<div class="cf-text">' + escapeHtml(g.name) + '</div><div class="cf-text">' + escapeHtml(g.text) + '</div></div>' +
+        '<div class="cf-name" style="flex:none">' + yen(g.amount) + '</div></div>';
+    }).join('');
     document.getElementById('typeBreakdown').innerHTML =
       '<div class="bd-item"><div class="bd-label">📅 日当</div><div class="bd-val">' + yen(typeTotals.daily) + '</div></div>' +
       '<div class="bd-item"><div class="bd-label">📊 歩合</div><div class="bd-val">' + yen(typeTotals.commission) + '</div></div>' +
@@ -2157,7 +2279,7 @@
       '<div class="rec-badge">' + typeIcon[r.type] + '</div>' +
       '<div class="rec-info"><div class="rec-title">' + escapeHtml(title) + pendingBadge + '</div>' +
       '<div class="rec-meta">' + r.date + (r.client ? ' ・ ' + escapeHtml(r.client) : '') + ' ・ ' + escapeHtml(r.detail) + '</div></div>' +
-      '<div class="rec-amount-col"><div class="rec-amount">' + yen(r.amount) + '</div>' +
+      '<div class="rec-amount-col"><div class="rec-amount">' + (isMonthMode() && r.type === 'commission' ? '<span style="font-size:10px;font-weight:400;color:var(--text-sub)">目安 </span>' : '') + yen(r.amount) + '</div>' +
       '<button class="paid-chip ' + (r.paid ? 'paid' : 'unpaid') + '" type="button">' + (r.paid ? '✅ 入金済' : '🕒 未入金') + '</button></div>' +
       '<button class="rec-edit" title="編集">✏️</button>' +
       '<button class="rec-del" title="削除">🗑️</button>';
@@ -2434,11 +2556,14 @@
   document.getElementById('btnExportCsv').addEventListener('click', function(){
     var records = currentFilteredRecords();
     if (records.length === 0) { toast('書き出す記録がありません'); return; }
-    var rows = [['日付', '取引先', '種類', '内容', '金額（円）', 'メモ']];
+    var rows = [['日付', '取引先', '種類', '内容', isMonthMode() ? '金額（円・歩合は1件ごとの目安）' : '金額（円）', 'メモ']];
     records.forEach(function(r){
       rows.push([r.date, r.client || '', typeMeta[r.type].label, r.detail, Math.round(r.amount), r.memo || '']);
     });
-    var total = records.reduce(function(s, r){ return s + r.amount; }, 0);
+    var sumRes = summarize(records), total = sumRes.total;
+    sumRes.groups.forEach(function(g){
+      rows.push(['', g.client, '歩合まとめ', g.recs.length + '件 ' + g.name + '：' + g.text + ' ＝ ' + yen(g.amount), '', '']);
+    });
     rows.push(['', '', '', '合計', Math.round(total), '']);
     var csv = rows.map(function(row){
       return row.map(function(cell){
@@ -2471,7 +2596,7 @@
     return String(s).replace(/[\\\/:*?"<>|]/g, '_');
   }
   function pdfSignature(records){
-    return currentPeriodLabel() + '|' + records.map(function(r){
+    return (isMonthMode() ? 'M|' : '') + currentPeriodLabel() + '|' + records.map(function(r){
       return [r.date, r.client || '', r.type, r.detail, Math.round(r.amount)].join('~');
     }).join('|');
   }
@@ -2565,9 +2690,9 @@
     if (sig !== pdfState.wantSig) return null;
 
     var stage = getPdfStage();
-    var total = records.reduce(function(s, r){ return s + r.amount; }, 0);
-    var typeTotals = { daily: 0, commission: 0, hourly: 0 };
-    records.forEach(function(r){ typeTotals[r.type] = (typeTotals[r.type] || 0) + r.amount; });
+    var sumRes = summarize(records), total = sumRes.total, typeTotals = sumRes.types;
+    var groupHtml = sumRes.groups.length ? '<div class="pdf-breakdown" style="margin:0 0 10px;text-align:left"><b>歩合制：ひと月分のまとめ計算</b>（表の歩合制の金額は1件ごとの目安です）' +
+      sumRes.groups.map(function(g){ return '<div>' + escapeHtml(g.title + '　' + g.name + '：' + g.text) + ' ＝ <b>' + yen(g.amount) + '</b></div>'; }).join('') + '</div>' : '';
 
     var colgroup = '<colgroup><col style="width:92px"><col style="width:118px"><col style="width:62px"><col style="width:344px"><col style="width:98px"></colgroup>';
     var theadHtml = '<thead><tr><th>日付</th><th>取引先</th><th>種類</th><th>内容</th><th>金額</th></tr></thead>';
@@ -2576,7 +2701,7 @@
         typeMeta[r.type].label + '</td><td>' + escapeHtml(r.detail) + '</td><td class="pdf-amt">' + yen(r.amount) + '</td></tr>';
     });
     var headHtml = '<div class="pdf-head"><h1>CleanPay 給料記録</h1><div class="pdf-period">' + escapeHtml(label) + '</div></div>';
-    var footHtml = '<div class="pdf-foot"><div class="pdf-total">合計：' + yen(total) + '</div>' +
+    var footHtml = '<div class="pdf-foot">' + groupHtml + '<div class="pdf-total">合計：' + yen(total) + '</div>' +
       '<div class="pdf-breakdown">日当 ' + yen(typeTotals.daily) + ' ／ 歩合 ' + yen(typeTotals.commission) + ' ／ 時給 ' + yen(typeTotals.hourly) + '</div></div>';
 
     // ① 高さを測る（全行を1枚に並べて、見出し・表の見出し・各行・合計欄の高さを取得）
@@ -2704,8 +2829,9 @@
   document.getElementById('btnCopyToCleanBill').addEventListener('click', function(){
     var records = currentFilteredRecords();
     if (records.length === 0) { toast('送る記録がありません'); return; }
+    var spread = summarize(records).spread;
     var items = records.map(function(r){
-      return { cpId: r.id, date: r.date, client: r.client || '', content: r.content || '', memo: r.memo || '', amount: Math.round(r.amount) };
+      return { cpId: r.id, date: r.date, client: r.client || '', content: r.content || '', memo: r.memo || '', amount: Math.round(spread[r.id]) };
     });
     var payload = { source: 'CleanPay', items: items };
     cpCopyToClipboard(JSON.stringify(payload), '📋 ' + items.length + '件をコピーしました' + pendingWarningSuffix(records) + '。CleanBillの設定タブで貼り付けてください');
@@ -2715,8 +2841,9 @@
     var records = currentFilteredRecords();
     if (records.length === 0) { toast('送る記録がありません'); return; }
     var taxRate = (state.settings.taxRateForCleanTax != null) ? state.settings.taxRateForCleanTax : 10;
+    var spread = summarize(records).spread;
     var items = records.map(function(r){
-      return { cpId: r.id, date: r.date, client: r.client || '', content: r.content || '', memo: r.memo || '', amount: Math.round(r.amount), taxRate: taxRate };
+      return { cpId: r.id, date: r.date, client: r.client || '', content: r.content || '', memo: r.memo || '', amount: Math.round(spread[r.id]), taxRate: taxRate };
     });
     var payload = { source: 'CleanPay', items: items };
     cpCopyToClipboard(JSON.stringify(payload), '📋 ' + items.length + '件をコピーしました' + pendingWarningSuffix(records) + '。CleanTaxの設定タブで貼り付けてください');
@@ -2785,6 +2912,7 @@
     document.getElementById('set-closing').value = state.settings.closingDay || '';
     refreshFormulaOptions();
     document.getElementById('set-formula').value = normFormula(state.settings.commissionFormula);
+    document.getElementById('set-comm-mode').value = isMonthMode() ? 'month' : 'each';
     document.getElementById('comm-formula').value = normFormula(state.settings.commissionFormula);
     document.getElementById('formulaHint').textContent = formulaHintText(document.getElementById('comm-formula').value);
     updateExpenseVisibility();
