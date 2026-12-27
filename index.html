@@ -191,6 +191,21 @@
   /* 書き出し */
   .export-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 
+  .cf-row { display:flex; align-items:center; gap:8px; padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; margin-bottom:8px; }
+  .cf-row .cf-main { flex:1; min-width:0; }
+  .cf-row .cf-name { font-size:13px; font-weight:700; color:var(--navy); overflow-wrap:anywhere; }
+  .cf-row .cf-text { font-size:12px; color:var(--text-sub); overflow-wrap:anywhere; }
+  .cf-row .btn { flex:none; width:auto; }
+  .cf-sub { font-size:12.5px; font-weight:700; color:var(--navy); margin:14px 0 6px; }
+  .cf-display { min-height:52px; padding:12px; border:1.5px solid var(--sky); border-radius:10px; background:var(--sky-light); display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:15px; font-weight:700; color:var(--navy); }
+  .cf-display .cf-v { background:var(--white); border-radius:6px; padding:2px 8px; overflow-wrap:anywhere; }
+  .cf-pad { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .cf-key { min-height:42px; min-width:44px; padding:6px 13px; border:1.5px solid var(--border); border-radius:10px; background:var(--white); color:var(--navy); font-size:14px; font-weight:700; font-family:inherit; cursor:pointer; overflow-wrap:anywhere; }
+  .cf-key.op { flex:1; font-size:17px; }
+  .cf-key:disabled { opacity:.3; cursor:default; }
+  .cf-itembox { padding:12px; border:1.5px dashed var(--border); border-radius:10px; margin-bottom:8px; }
+  .cf-result { margin-top:4px; padding:12px; border-radius:10px; background:var(--navy); color:#fff; font-size:18px; font-weight:700; overflow-wrap:anywhere; }
+  .cf-result.ng { background:var(--sky-light); color:var(--navy); font-size:13px; }
   .btn:disabled { opacity:.6; cursor:default; }
 
   /* PDF作成用（A4=794×1123px。画面外で画像化するため、画面には表示されません） */
@@ -258,7 +273,7 @@
       <!-- 歩合制 -->
       <div id="form-commission" style="display:none">
         <div class="form-row">
-          <div class="form-group">
+          <div class="form-group" id="comm-revenue-group">
             <label>売上金額（円）</label>
             <input type="number" id="comm-revenue" placeholder="50000" inputmode="numeric">
           </div>
@@ -267,7 +282,14 @@
             <input type="number" id="comm-expense" placeholder="未入力でもOK" inputmode="numeric">
           </div>
         </div>
-        <div class="form-row s1">
+        <div class="form-row s1" id="comm-extra-group" style="display:none">
+          <div class="form-group">
+            <label>貰える経費（円・なければ空欄でOK）</label>
+            <input type="number" id="comm-extra" placeholder="0" inputmode="numeric">
+          </div>
+        </div>
+        <div class="form-row" id="comm-custom-items" style="display:none"></div>
+        <div class="form-row s1" id="comm-rate-group">
           <div class="form-group">
             <label>歩合率（%）</label>
             <input type="number" id="comm-rate" placeholder="60" inputmode="numeric">
@@ -280,6 +302,7 @@
               <option value="A">(売上−経費)×歩合率</option>
               <option value="B">売上×歩合率−経費</option>
               <option value="C">売上×歩合率のみ（経費考慮なし）</option>
+              <option value="D">(売上＋貰える経費−経費)×歩合率</option>
             </select>
             <div class="hint" id="formulaHint">例：(売上−経費)×歩合率 で計算します</div>
           </div>
@@ -448,8 +471,19 @@
         <li><b>A：(売上−経費)×歩合率</b> ― 経費を先に引いてから歩合率を掛けます</li>
         <li><b>B：売上×歩合率−経費</b> ― 歩合分を計算してから、経費（個人負担分）を後で引きます</li>
         <li><b>C：売上×歩合率のみ</b> ― 経費は考慮しません</li>
+        <li><b>D：(売上＋貰える経費−経費)×歩合率</b> ― 売上に貰える経費（元請けさんなどから受け取る分）を足し、かかった経費を引いてから歩合率を掛けます</li>
       </ol>
       <div class="hint">入力タブでその都度選べるほか、設定タブでよく使う式をデフォルトにしておくと便利です。</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">🧩 自分の計算式を作る</div>
+      <div class="hint" style="line-height:1.9;">
+        設定タブの「🧩 自分の計算式」で、項目（売上・経費・歩合率など）と記号をボタンで並べて、歩合制の計算式を作れます。「駐車場代」「紹介料」など、項目を自分で増やすこともできます。<br><br>
+        作った式は、入力タブの「計算式」から選べます。その式で使う項目だけが入力欄に出ます。空欄の項目は0として計算します（売上は入力が必要です）。<br><br>
+        ×と÷は、＋と−より先に計算されます。先に計算したい所は（ ）で囲んでください。結果がマイナスになる場合は0円になります。<br><br>
+        後から式を直したり消したりしても、保存済みの記録の金額は変わりません。
+      </div>
     </div>
 
     <div class="panel">
@@ -586,8 +620,9 @@
             <option value="A">(売上−経費)×歩合率</option>
             <option value="B">売上×歩合率−経費</option>
             <option value="C">売上×歩合率のみ（経費考慮なし）</option>
+            <option value="D">(売上＋貰える経費−経費)×歩合率</option>
           </select>
-          <div class="hint">A：経費を先に引いてから歩合率を掛けます／B：歩合分から経費（個人負担分）を後で引きます／C：経費は考慮せず売上×歩合率のみで計算します</div>
+          <div class="hint">A：経費を先に引いてから歩合率を掛けます／B：歩合分から経費（個人負担分）を後で引きます／C：経費は考慮せず売上×歩合率のみで計算します／D：売上に貰える経費を足し、経費を引いてから歩合率を掛けます</div>
         </div>
       </div>
       <div class="form-row">
@@ -633,6 +668,56 @@
         </div>
       </div>
       <button class="btn btn-primary" id="btnSaveSettings" style="margin-top:6px">💾 設定を保存</button>
+    </div>
+
+    <div class="panel" id="customFormulaPanel">
+      <div class="panel-title">🧩 自分の計算式</div>
+      <div class="hint" style="margin-bottom:10px;">ボタンを順番に押して、歩合制の計算式を自分で作れます。保存すると、入力タブの「計算式」の一番下に出てきます。</div>
+      <div id="cfList"></div>
+      <button class="btn btn-outline" id="cfNew" type="button" style="width:100%">＋ 新しい計算式を作る</button>
+      <div id="cfBuilder" style="display:none">
+        <div class="cf-sub" id="cfBuilderTitle">新しい計算式</div>
+        <div class="form-row s1"><div class="form-group">
+          <label>計算式の名前</label>
+          <input type="text" id="cfName" maxlength="20" placeholder="例：A社用">
+        </div></div>
+        <div class="cf-sub">計算式</div>
+        <div class="cf-display" id="cfDisplay"></div>
+        <div style="display:flex;gap:8px;margin:8px 0;">
+          <button class="btn btn-outline btn-sm" id="cfBack" type="button" style="flex:1;">⌫ 1つ戻す</button>
+          <button class="btn btn-outline btn-sm" id="cfClear" type="button" style="flex:1;">全部消す</button>
+        </div>
+        <div class="cf-sub">項目</div>
+        <div class="cf-pad" id="cfVars"></div>
+        <div class="cf-itembox" id="cfItemBox" style="display:none">
+          <div id="cfItemList"></div>
+          <div class="cf-sub" id="cfItemTitle" style="margin-top:0">項目を増やす</div>
+          <div class="form-row">
+            <div class="form-group"><label>項目の名前</label><input type="text" id="cfItemName" maxlength="12" placeholder="例：駐車場代"></div>
+            <div class="form-group"><label>種類</label><select id="cfItemUnit"><option value="yen">円</option><option value="pct">%</option><option value="num">数（個数・時間など）</option></select></div>
+          </div>
+          <div class="form-row s1"><div class="form-group"><label>いつもの値（任意・最初から入力欄に入ります）</label><input type="number" id="cfItemDef" step="any" inputmode="decimal" placeholder="空欄でOK"></div></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline btn-sm" id="cfItemClose" type="button" style="flex:1;">閉じる</button>
+            <button class="btn btn-accent btn-sm" id="cfItemSave" type="button" style="flex:1;">項目を追加</button>
+          </div>
+        </div>
+        <div class="cf-sub">記号</div>
+        <div class="cf-pad" id="cfOps"></div>
+        <div class="cf-sub">好きな数字</div>
+        <div class="cf-pad" style="align-items:center;">
+          <input type="number" id="cfNum" step="any" min="0" inputmode="decimal" placeholder="例：10" style="flex:1;min-width:90px;">
+          <button class="cf-key" id="cfNumAdd" type="button">数字で入れる</button>
+          <button class="cf-key" id="cfPctAdd" type="button">%で入れる</button>
+        </div>
+        <div class="cf-sub">試し計算（金額を変えて確かめられます）</div>
+        <div class="form-row" id="cfTest"></div>
+        <div class="cf-result ng" id="cfResult"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button class="btn btn-outline" id="cfCancel" type="button" style="flex:1;">やめる</button>
+          <button class="btn btn-accent" id="cfSave" type="button" style="flex:1;">💾 保存</button>
+        </div>
+      </div>
     </div>
 
     <div class="panel">
@@ -918,13 +1003,165 @@
     el.textContent = '実働 ' + (Math.round(bd.workedHours * 10) / 10) + 'h（' + segStr + '）＝' + yen(bd.amount);
   }
 
-  function computeCommission(revenue, expense, rate, formula, pending){
+  function normFormula(v){ return (v === 'B' || v === 'C' || v === 'D' || findCustomFormula(v)) ? v : 'A'; }
+
+  // ─── 自分の計算式 ───
+  // 式は部品の並びで保存：{t:'v',k:項目} {t:'n',v:数字,p:%か} {t:'o',v:記号}
+  var CF_BASE = [
+    { id:'revenue', name:'売上', unit:'yen', sample:50000 },
+    { id:'expense', name:'経費', unit:'yen', sample:10000 },
+    { id:'extra', name:'貰える経費', unit:'yen', sample:5000 },
+    { id:'rate', name:'歩合率', unit:'pct', sample:60 }
+  ];
+  function cfIsBase(id){ return CF_BASE.some(function(b){ return b.id === id; }); }
+  function findCustomFormula(id){
+    return (state.settings.customFormulas || []).filter(function(f){ return f.id === id; })[0] || null;
+  }
+  function cfUses(tokens, id){ return tokens.some(function(t){ return t.t === 'v' && t.k === id; }); }
+  // 計算に必要なもの一式（記録にもこの形で控えを残すので、後で式を変えても記録は変わらない）
+  function cfSpec(id){
+    var f = findCustomFormula(id);
+    if (!f) return null;
+    return JSON.parse(JSON.stringify({
+      id: f.id, name: f.name, tokens: f.tokens,
+      items: (state.settings.customItems || []).filter(function(i){ return cfUses(f.tokens, i.id); })
+    }));
+  }
+  function cfVarName(id, items){
+    var hit = CF_BASE.concat(items || []).filter(function(i){ return i.id === id; })[0];
+    return hit ? hit.name : '？';
+  }
+  function cfTokenText(t, items){
+    if (t.t === 'v') return cfVarName(t.k, items);
+    if (t.t === 'n') return t.v + (t.p ? '%' : '');
+    return t.v;
+  }
+  function cfText(tokens, items){ return tokens.map(function(t){ return cfTokenText(t, items); }).join(''); }
+  function cfFmt(n, unit){ return unit === 'yen' ? yen(n) : (n + (unit === 'pct' ? '%' : '')); }
+  // 次に「項目・数字」が来る番か、かっこがいくつ開いているか
+  function cfStatus(tokens){
+    var need = true, depth = 0;
+    tokens.forEach(function(t){
+      if (t.t !== 'o') need = false;
+      else if (t.v === '(') depth++;
+      else if (t.v === ')') depth--;
+      else need = true;
+    });
+    return { need: need, depth: depth };
+  }
+  function cfProblem(tokens){
+    var st = cfStatus(tokens);
+    if (tokens.length === 0) return '項目のボタンを押して、式を作ってください';
+    if (st.need) return '続きの項目か数字を入れてください';
+    if (st.depth > 0) return '「)」でかっこを閉じてください';
+    if (!tokens.some(function(t){ return t.t === 'v'; })) return '項目を1つ以上入れてください';
+    return '';
+  }
+  // ×÷を先に、かっこを優先して計算する
+  function cfEval(tokens, get){
+    var i = 0;
+    function op(list){ return i < tokens.length && tokens[i].t === 'o' && list.indexOf(tokens[i].v) !== -1; }
+    function factor(){
+      var t = tokens[i++];
+      if (!t) return NaN;
+      if (t.t === 'n') return t.p ? t.v / 100 : t.v;
+      if (t.t === 'v') return get(t.k);
+      if (t.v !== '(') return NaN;
+      var v = sum(); i++;
+      return v;
+    }
+    function term(){
+      var v = factor();
+      while (op(['×', '÷'])) { var o = tokens[i++].v, r = factor(); v = o === '×' ? v * r : v / r; }
+      return v;
+    }
+    function sum(){
+      var v = term();
+      while (op(['＋', '−'])) { var o = tokens[i++].v, r = term(); v = o === '＋' ? v + r : v - r; }
+      return v;
+    }
+    return sum();
+  }
+  function cfNumOf(v){ var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  // raw：{revenue, expense, extra, rate, vals:{項目id:値}}（未入力は '' か null）
+  function cfCompute(spec, raw, prorated){
+    var tk = spec.tokens, vals = {}, all = CF_BASE.concat(spec.items);
+    var blank = function(v){ return v === '' || v == null; };
+    if (cfUses(tk, 'revenue') && cfNumOf(raw.revenue) <= 0) return { error: '売上金額を入力してください' };
+    var pending = cfUses(tk, 'expense') && cfUses(tk, 'revenue') && blank(raw.expense);
+    var rate = blank(raw.rate) ? (state.settings.rate || 60) : cfNumOf(raw.rate);
+    spec.items.forEach(function(it){ vals[it.id] = cfNumOf((raw.vals || {})[it.id]); });
+    var numOf = function(id){ return id === 'rate' ? rate : (cfIsBase(id) ? cfNumOf(raw[id]) : (vals[id] || 0)); };
+    var amount = cfEval(tk, function(id){
+      var it = all.filter(function(x){ return x.id === id; })[0];
+      if (!it) return NaN;
+      return it.unit === 'pct' ? numOf(id) / 100 : numOf(id);
+    });
+    if (!isFinite(amount)) return { error: '0で割る計算になっています。入力を確認してください' };
+    amount = Math.max(0, amount);
+    var used = all.filter(function(x){ return cfUses(tk, x.id); });
+    var breakdown = used.map(function(x){
+      return [escapeHtml(x.name), (x.id === 'expense' && pending) ? '未入力' : cfFmt(numOf(x.id), x.unit)];
+    });
+    breakdown.push(pending ? ['状態', '経費入力待ち（仮の金額）'] : ['計算式', escapeHtml(spec.name)]);
+    var detail = spec.name + '：' + used.map(function(x){
+      if (x.id === 'expense' && pending) return '経費未入力';
+      return x.name + (x.unit === 'num' ? ' ' : '') + cfFmt(numOf(x.id), x.unit) + (x.id === 'expense' && prorated ? '（按分）' : '');
+    }).join('／') + (pending ? '（仮）' : '');
+    return {
+      breakdown: breakdown,
+      fields: {
+        amount: amount, detail: detail, pending: pending,
+        revenue: cfNumOf(raw.revenue), expense: (pending || !cfUses(tk, 'expense')) ? null : cfNumOf(raw.expense),
+        extra: cfUses(tk, 'extra') ? cfNumOf(raw.extra) : null, rate: rate,
+        formula: spec.id, custom: spec, vals: vals
+      }
+    };
+  }
+  function cfItemInputs(spec, vals){
+    return spec.items.map(function(it){
+      var v = (vals && vals[it.id] != null) ? vals[it.id] : (vals ? '' : (it.def == null ? '' : it.def));
+      return '<div class="form-group"><label>' + escapeHtml(it.name) + (it.unit === 'yen' ? '（円）' : it.unit === 'pct' ? '（%）' : '') + '</label>' +
+        '<input type="number" step="any" inputmode="decimal" placeholder="0" data-cfitem="' + escapeHtml(it.id) + '" value="' + escapeHtml(String(v)) + '"></div>';
+    }).join('');
+  }
+  function cfReadItems(box){
+    var vals = {};
+    box.querySelectorAll('[data-cfitem]').forEach(function(el){ vals[el.dataset.cfitem] = el.value; });
+    return vals;
+  }
+  // 入力タブで自分の計算式を選んでいれば計算結果を返す（選んでいなければ null）
+  function cfFromForm(){
+    var spec = cfSpec(document.getElementById('comm-formula').value);
+    if (!spec) return null;
+    var v = function(id){ return document.getElementById(id).value; };
+    return cfCompute(spec, { revenue: v('comm-revenue'), expense: v('comm-expense'), extra: v('comm-extra'), rate: v('comm-rate'), vals: cfReadItems(document.getElementById('comm-custom-items')) });
+  }
+  function refreshFormulaOptions(){
+    ['comm-formula', 'set-formula'].forEach(function(id){
+      var sel = document.getElementById(id), cur = sel.value;
+      var old = sel.querySelector('optgroup');
+      if (old) old.remove();
+      var list = state.settings.customFormulas || [];
+      if (list.length) {
+        var g = document.createElement('optgroup');
+        g.label = '自分の計算式';
+        list.forEach(function(f){ var o = document.createElement('option'); o.value = f.id; o.textContent = f.name; g.appendChild(o); });
+        sel.appendChild(g);
+      }
+      sel.value = normFormula(cur);
+    });
+  }
+  // extra＝貰える経費（計算式Dのときだけ使う）
+  function computeCommission(revenue, expense, rate, formula, pending, extra){
+    if (formula === 'D') return Math.max(0, revenue + (extra || 0) - (pending ? 0 : expense)) * (rate / 100);
     if (formula === 'C') return revenue * (rate / 100);
     if (pending) return revenue * (rate / 100);
     if (formula === 'B') return Math.max(0, revenue * (rate / 100) - expense);
     return Math.max(0, revenue - expense) * (rate / 100);
   }
-  function commissionDetail(revenue, expense, rate, formula, pending){
+  function commissionDetail(revenue, expense, rate, formula, pending, extra){
+    if (formula === 'D') return '売上' + yen(revenue) + ' ＋貰える経費' + yen(extra || 0) + (pending ? ' 経費未入力 ×' + rate + '%（仮）' : ' −経費' + yen(expense) + ' ×' + rate + '%');
     if (formula === 'C') return '売上' + yen(revenue) + ' ×' + rate + '%（経費なし）';
     if (pending) return '売上' + yen(revenue) + ' 経費未入力 ×' + rate + '%（仮）';
     if (formula === 'B') return '売上' + yen(revenue) + ' ×' + rate + '% − 経費' + yen(expense);
@@ -933,11 +1170,24 @@
   function formulaHintText(formula){
     if (formula === 'B') return '例：売上×歩合率−経費 で計算します';
     if (formula === 'C') return '例：売上×歩合率のみで計算します（経費は考慮しません）';
+    if (formula === 'D') return '例：(売上＋貰える経費−経費)×歩合率 で計算します';
+    var cs = cfSpec(formula);
+    if (cs) return cfText(cs.tokens, cs.items) + ' で計算します';
     return '例：(売上−経費)×歩合率 で計算します';
   }
   function updateExpenseVisibility(){
-    var isC = document.getElementById('comm-formula').value === 'C';
-    document.getElementById('comm-expense-group').style.display = isC ? 'none' : '';
+    var f = document.getElementById('comm-formula').value, spec = cfSpec(f);
+    var show = function(id, on){ document.getElementById(id).style.display = on ? '' : 'none'; };
+    show('comm-revenue-group', !spec || cfUses(spec.tokens, 'revenue'));
+    show('comm-expense-group', spec ? cfUses(spec.tokens, 'expense') : f !== 'C');
+    show('comm-extra-group', spec ? cfUses(spec.tokens, 'extra') : f === 'D');
+    show('comm-rate-group', !spec || cfUses(spec.tokens, 'rate'));
+    // 自分で増やした項目の入力欄（同じ項目に入力済みの値は残す）
+    var box = document.getElementById('comm-custom-items');
+    var kept = cfReadItems(box);
+    box.innerHTML = spec ? cfItemInputs(spec) : '';
+    box.querySelectorAll('[data-cfitem]').forEach(function(el){ if (kept[el.dataset.cfitem]) el.value = kept[el.dataset.cfitem]; });
+    show('comm-custom-items', !!(spec && spec.items.length));
   }
   function toast(msg){
     var t = document.getElementById('toast');
@@ -1080,18 +1330,21 @@
       document.getElementById('daily-amount').value = t.amount || '';
     } else if (t.type === 'commission') {
       document.getElementById('comm-rate').value = (t.rate != null) ? t.rate : (state.settings.rate || 60);
-      document.getElementById('comm-formula').value = t.formula || state.settings.commissionFormula || 'A';
+      var formulaGone = !!t.formula && t.formula !== 'A' && normFormula(t.formula) === 'A';
+      document.getElementById('comm-formula').value = normFormula(t.formula || state.settings.commissionFormula);
+      document.getElementById('comm-custom-items').innerHTML = '';
       document.getElementById('formulaHint').textContent = formulaHintText(document.getElementById('comm-formula').value);
       updateExpenseVisibility();
       document.getElementById('comm-revenue').value = '';
       document.getElementById('comm-expense').value = '';
+      document.getElementById('comm-extra').value = '';
     } else if (t.type === 'hourly') {
       document.getElementById('hourly-wage').value = (t.wage != null) ? t.wage : (state.settings.hourly || '');
     }
     document.getElementById('calc-client').value = t.client || '';
     document.getElementById('calc-memo').value = t.memo || '';
     document.getElementById('calc-content').value = t.content || '';
-    toast('「' + t.name + '」を反映しました');
+    toast((t.type === 'commission' && formulaGone) ? '計算式が削除されています。選び直してください' : '「' + t.name + '」を反映しました');
   }
   document.getElementById('btnSaveTemplate').addEventListener('click', function(){
     var nameInput = document.getElementById('new-template-name');
@@ -1131,18 +1384,24 @@
       return { type: 'daily', amount: amount, date: dateStr, memo: memo, content: content, client: client, detail: '日当 ' + yen(amount), pending: false, paid: false };
     } else if (state.type === 'commission') {
       var revenue = parseFloat(document.getElementById('comm-revenue').value) || 0;
+      var cfRes = cfFromForm();
+      if (cfRes) {
+        if (cfRes.error) return null;
+        return Object.assign({ type: 'commission', date: dateStr, memo: memo, content: content, client: client, paid: false }, cfRes.fields);
+      }
       var expenseStr = document.getElementById('comm-expense').value;
       var rate = parseFloat(document.getElementById('comm-rate').value);
       if (isNaN(rate)) rate = state.settings.rate || 60;
       var formulaSel = document.getElementById('comm-formula').value;
-      var formula = (formulaSel === 'B' || formulaSel === 'C') ? formulaSel : 'A';
+      var formula = normFormula(formulaSel);
       var pending = (formula !== 'C') && (expenseStr === '' || expenseStr === null);
       var expense = pending ? 0 : (parseFloat(expenseStr) || 0);
+      var extra = (formula === 'D') ? (parseFloat(document.getElementById('comm-extra').value) || 0) : 0;
       return {
-        type: 'commission', amount: computeCommission(revenue, expense, rate, formula, pending),
-        date: dateStr, memo: memo, content: content, client: client, detail: commissionDetail(revenue, expense, rate, formula, pending),
+        type: 'commission', amount: computeCommission(revenue, expense, rate, formula, pending, extra),
+        date: dateStr, memo: memo, content: content, client: client, detail: commissionDetail(revenue, expense, rate, formula, pending, extra),
         pending: pending, revenue: revenue, expense: (formula === 'C') ? null : (pending ? null : expense),
-        rate: rate, formula: formula, paid: false
+        extra: (formula === 'D') ? extra : null, rate: rate, formula: formula, paid: false
       };
     } else if (state.type === 'hourly') {
       var wage = parseFloat(document.getElementById('hourly-wage').value) || 0;
@@ -1173,7 +1432,9 @@
       if (amt <= 0) { toast('日当額を入力してください'); return; }
     } else if (state.type === 'commission') {
       var rev = parseFloat(document.getElementById('comm-revenue').value) || 0;
-      if (rev <= 0) { toast('売上金額を入力してください'); return; }
+      var cfChk = cfFromForm();
+      if (cfChk && cfChk.error) { toast(cfChk.error); return; }
+      if (!cfChk && rev <= 0) { toast('売上金額を入力してください'); return; }
     } else if (state.type === 'hourly') {
       var wg = parseFloat(document.getElementById('hourly-wage').value) || 0;
       var st = document.getElementById('hourly-start').value;
@@ -1303,7 +1564,8 @@
   document.getElementById('set-rate').value = state.settings.rate || 60;
   document.getElementById('set-hourly').value = state.settings.hourly || 1200;
   document.getElementById('set-closing').value = state.settings.closingDay || '';
-  document.getElementById('set-formula').value = state.settings.commissionFormula || 'A';
+  refreshFormulaOptions();
+  document.getElementById('set-formula').value = normFormula(state.settings.commissionFormula);
   document.getElementById('set-night-pct').value = (state.settings.nightPct != null) ? state.settings.nightPct : 25;
   document.getElementById('set-night-start').value = state.settings.nightStart || '22:00';
   document.getElementById('set-night-end').value = state.settings.nightEnd || '05:00';
@@ -1313,7 +1575,7 @@
   document.getElementById('set-tax-rate').value = (state.settings.taxRateForCleanTax != null) ? state.settings.taxRateForCleanTax : 10;
   document.getElementById('comm-rate').value = state.settings.rate || 60;
   document.getElementById('hourly-wage').value = state.settings.hourly || '';
-  document.getElementById('comm-formula').value = state.settings.commissionFormula || 'A';
+  document.getElementById('comm-formula').value = normFormula(state.settings.commissionFormula);
   document.getElementById('formulaHint').textContent = formulaHintText(document.getElementById('comm-formula').value);
   updateExpenseVisibility();
   refreshClientOptions();
@@ -1384,13 +1646,16 @@
       var expenseStr = document.getElementById('comm-expense').value;
       var rate = parseFloat(document.getElementById('comm-rate').value);
       var formulaSel = document.getElementById('comm-formula').value;
-      var formula = (formulaSel === 'B' || formulaSel === 'C') ? formulaSel : 'A';
+      var formula = normFormula(formulaSel);
       if (isNaN(rate)) rate = 60;
-      if (revenue <= 0) { toast('売上金額を入力してください'); return; }
+      var cfRes = cfFromForm();
+      if (cfRes && cfRes.error) { toast(cfRes.error); return; }
+      if (!cfRes && revenue <= 0) { toast('売上金額を入力してください'); return; }
       var pending = (formula !== 'C') && (expenseStr === '' || expenseStr === null);
       var expense = pending ? 0 : (parseFloat(expenseStr) || 0);
-      result = computeCommission(revenue, expense, rate, formula, pending);
-      var formulaLabel = formula === 'B' ? '売上×歩合率−経費' : (formula === 'C' ? '売上×歩合率のみ（経費なし）' : '(売上-経費)×歩合率');
+      var extra = (formula === 'D') ? (parseFloat(document.getElementById('comm-extra').value) || 0) : 0;
+      result = computeCommission(revenue, expense, rate, formula, pending, extra);
+      var formulaLabel = formula === 'B' ? '売上×歩合率−経費' : (formula === 'C' ? '売上×歩合率のみ（経費なし）' : (formula === 'D' ? '(売上＋貰える経費−経費)×歩合率' : '(売上-経費)×歩合率'));
       if (pending) {
         breakdown = [['売上', yen(revenue)], ['経費', '未入力'], ['歩合率', rate + '%'], ['状態', '経費入力待ち（仮の金額）']];
       } else if (formula === 'C') {
@@ -1398,7 +1663,9 @@
       } else {
         breakdown = [['売上', yen(revenue)], ['経費', yen(expense)], ['歩合率', rate + '%'], ['計算式', formulaLabel]];
       }
-      detail = commissionDetail(revenue, expense, rate, formula, pending);
+      if (formula === 'D') breakdown.splice(1, 0, ['貰える経費', yen(extra)]);
+      detail = commissionDetail(revenue, expense, rate, formula, pending, extra);
+      if (cfRes) { result = cfRes.fields.amount; detail = cfRes.fields.detail; breakdown = cfRes.breakdown; }
     } else if (state.type === 'hourly') {
       var wage = parseFloat(document.getElementById('hourly-wage').value) || 0;
       var startStr = document.getElementById('hourly-start').value;
@@ -1428,6 +1695,7 @@
       pending: (state.type === 'commission') ? pending : false,
       revenue: (state.type === 'commission') ? revenue : undefined,
       expense: (state.type === 'commission') ? (formula === 'C' ? null : (pending ? null : expense)) : undefined,
+      extra: (state.type === 'commission' && formula === 'D') ? extra : undefined,
       rate: (state.type === 'commission') ? rate : undefined,
       formula: (state.type === 'commission') ? formula : undefined,
       wage: (state.type === 'hourly') ? wage : undefined,
@@ -1439,6 +1707,7 @@
       hours: (state.type === 'hourly') ? hbd.workedHours : undefined,
       paid: false
     };
+    if (state.type === 'commission' && cfRes) Object.assign(state.lastResult, cfRes.fields);
 
     document.getElementById('resultAmount').innerHTML = yen(result) + '<span>円</span>';
     var bd = document.getElementById('resultBreakdown');
@@ -1452,7 +1721,7 @@
     document.getElementById('resultPanel').style.display = '';
     var note = document.getElementById('resultNote');
     if (state.lastResult.pending) {
-      note.textContent = '⚠️ 経費が未入力のため、これは歩合率だけを掛けた仮の金額です。保存後、履歴タブでいつでも経費を入力して金額を確定できます。';
+      note.textContent = '⚠️ 経費が未入力のため、これは' + (cfRes ? '経費を0円として計算した' : '歩合率だけを掛けた') + '仮の金額です。保存後、履歴タブでいつでも経費を入力して金額を確定できます。';
       note.style.display = '';
     } else {
       note.style.display = 'none';
@@ -1483,6 +1752,7 @@
     document.getElementById('daily-amount').value = '';
     document.getElementById('comm-revenue').value = '';
     document.getElementById('comm-expense').value = '';
+    document.getElementById('comm-extra').value = '';
     document.getElementById('comm-rate').value = state.settings.rate || 60;
     document.getElementById('hourly-wage').value = state.settings.hourly || '';
     document.getElementById('hourly-start').value = '';
@@ -1490,7 +1760,8 @@
     document.getElementById('hourly-break-start').value = '';
     document.getElementById('hourly-break-end').value = '';
     document.getElementById('hourlyPreview').textContent = '';
-    document.getElementById('comm-formula').value = state.settings.commissionFormula || 'A';
+    document.getElementById('comm-formula').value = normFormula(state.settings.commissionFormula);
+    document.getElementById('comm-custom-items').innerHTML = '';
     document.getElementById('formulaHint').textContent = formulaHintText(document.getElementById('comm-formula').value);
     updateExpenseVisibility();
     document.getElementById('calc-memo').value = '';
@@ -1505,7 +1776,7 @@
     var hourly = parseFloat(document.getElementById('set-hourly').value);
     var closing = parseInt(document.getElementById('set-closing').value, 10);
     var formulaSel = document.getElementById('set-formula').value;
-    var formula = (formulaSel === 'B' || formulaSel === 'C') ? formulaSel : 'A';
+    var formula = normFormula(formulaSel);
     var nightPct = parseFloat(document.getElementById('set-night-pct').value);
     var otThreshold = parseFloat(document.getElementById('set-ot-threshold').value);
     var otPct = parseFloat(document.getElementById('set-ot-pct').value);
@@ -1531,6 +1802,195 @@
     renderHistory();
     toast('設定を保存しました');
   });
+
+  // 履歴の編集：記録に残した式（KEEP）と、今ある自分の計算式を選べるようにする
+  function efSpec(r, v){ return v === 'KEEP' ? r.custom : cfSpec(v); }
+  function efCustomOptions(r){
+    var h = '', c = r.custom;
+    if (c) {
+      var now = findCustomFormula(c.id);
+      var same = now && now.name === c.name && JSON.stringify(cfSpec(c.id)) === JSON.stringify(c);
+      h += '<option value="KEEP" selected>' + escapeHtml(c.name) + (same ? '' : '（保存時の式）') + '</option>';
+    }
+    (state.settings.customFormulas || []).forEach(function(f){
+      if (c && same && f.id === c.id) return;
+      h += '<option value="' + escapeHtml(f.id) + '">' + escapeHtml(f.name) + '</option>';
+    });
+    return h;
+  }
+
+  // 自分の計算式を組み立てる画面
+  var cfEdit = { id: null, tokens: [], itemId: null };
+  function cfEl(id){ return document.getElementById(id); }
+  function cfItems(){ return state.settings.customItems || []; }
+  // 誤タップ防止：1回目は「消す？」に変わり、2回目で消す
+  function cfTwoTap(btn, fn){
+    btn.addEventListener('click', function(){
+      if (btn.dataset.armed) { fn(); return; }
+      var t = btn.textContent;
+      btn.dataset.armed = '1'; btn.textContent = '消す？'; btn.style.color = 'var(--danger)';
+      setTimeout(function(){ delete btn.dataset.armed; btn.textContent = t; btn.style.color = ''; }, 3000);
+    });
+  }
+  function cfAfterChange(){
+    saveSettings();
+    refreshFormulaOptions();
+    cfEl('formulaHint').textContent = formulaHintText(cfEl('comm-formula').value);
+    updateExpenseVisibility();
+    renderCustomFormulaList();
+    renderHistory();
+  }
+  function cfMakeRow(name, text, onEdit, onDel){
+    var row = document.createElement('div');
+    row.className = 'cf-row';
+    row.innerHTML = '<div class="cf-main"><div class="cf-name">' + escapeHtml(name) + '</div><div class="cf-text">' + escapeHtml(text) + '</div></div>' +
+      '<button class="btn btn-outline btn-sm" type="button">直す</button><button class="btn btn-outline btn-sm" type="button">✕</button>';
+    var b = row.querySelectorAll('button');
+    b[0].addEventListener('click', onEdit);
+    cfTwoTap(b[1], onDel);
+    return row;
+  }
+  function renderCustomFormulaList(){
+    var box = cfEl('cfList');
+    box.innerHTML = '';
+    (state.settings.customFormulas || []).forEach(function(f){
+      box.appendChild(cfMakeRow(f.name, cfText(f.tokens, cfItems()), function(){ cfOpenBuilder(f); }, function(){
+        state.settings.customFormulas = state.settings.customFormulas.filter(function(x){ return x.id !== f.id; });
+        if (state.settings.commissionFormula === f.id) state.settings.commissionFormula = 'A';
+        if (cfEdit.id === f.id) cfCloseBuilder();
+        cfAfterChange();
+        toast('計算式を削除しました');
+      }));
+    });
+  }
+  function cfOpenBuilder(f){
+    cfEdit = { id: f ? f.id : null, tokens: f ? f.tokens.slice() : [], itemId: null };
+    cfEl('cfName').value = f ? f.name : '';
+    cfEl('cfNum').value = '';
+    cfEl('cfBuilderTitle').textContent = f ? '「' + f.name + '」を直す' : '新しい計算式';
+    cfEl('cfTest').innerHTML = '';
+    cfEl('cfItemBox').style.display = 'none';
+    cfEl('cfBuilder').style.display = '';
+    cfEl('cfNew').style.display = 'none';
+    cfRender();
+    cfEl('cfBuilderTitle').scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+  function cfCloseBuilder(){
+    cfEl('cfBuilder').style.display = 'none';
+    cfEl('cfNew').style.display = '';
+    cfEdit = { id: null, tokens: [], itemId: null };
+  }
+  function cfPush(t){ cfEdit.tokens.push(t); cfRender(); }
+  function cfKey(text, on, fn, cls){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'cf-key' + (cls || ''); b.textContent = text; b.disabled = !on;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  // 今押せるボタンだけを有効にするので、おかしな並びの式は作れない
+  function cfRender(){
+    var tk = cfEdit.tokens, st = cfStatus(tk), items = cfItems();
+    cfEl('cfDisplay').innerHTML = tk.length ? tk.map(function(t){
+      return '<span' + (t.t === 'o' ? '' : ' class="cf-v"') + '>' + escapeHtml(cfTokenText(t, items)) + '</span>';
+    }).join('') : '<span style="font-size:12.5px;font-weight:400;color:var(--text-sub)">下のボタンを順番に押してください</span>';
+    var vars = cfEl('cfVars'); vars.innerHTML = '';
+    CF_BASE.concat(items).forEach(function(v){ vars.appendChild(cfKey(v.name, st.need, function(){ cfPush({ t:'v', k:v.id }); })); });
+    vars.appendChild(cfKey('＋ 項目を増やす・直す', true, function(){
+      var box = cfEl('cfItemBox');
+      box.style.display = box.style.display === 'none' ? '' : 'none';
+      cfItemForm(null);
+    }));
+    var ops = cfEl('cfOps'); ops.innerHTML = '';
+    ['＋', '−', '×', '÷', '(', ')'].forEach(function(o){
+      var on = o === '(' ? st.need : o === ')' ? (!st.need && st.depth > 0) : !st.need;
+      ops.appendChild(cfKey(o, on, function(){ cfPush({ t:'o', v:o }); }, ' op'));
+    });
+    cfEl('cfNumAdd').disabled = cfEl('cfPctAdd').disabled = !st.need;
+    cfEl('cfBack').disabled = cfEl('cfClear').disabled = tk.length === 0;
+    // 試し計算の入力欄（入力済みの値は残す）
+    var test = cfEl('cfTest'), kept = {};
+    test.querySelectorAll('input').forEach(function(el){ kept[el.dataset.k] = el.value; });
+    test.innerHTML = CF_BASE.concat(items).filter(function(v){ return cfUses(tk, v.id); }).map(function(v){
+      var d = kept[v.id] != null ? kept[v.id] : (v.sample != null ? v.sample : (v.def != null ? v.def : (v.unit === 'yen' ? 1000 : v.unit === 'pct' ? 10 : 1)));
+      return '<div class="form-group"><label>' + escapeHtml(v.name) + (v.unit === 'yen' ? '（円）' : v.unit === 'pct' ? '（%）' : '') + '</label><input type="number" step="any" inputmode="decimal" data-k="' + escapeHtml(v.id) + '" value="' + escapeHtml(String(d)) + '"></div>';
+    }).join('');
+    cfPreview();
+  }
+  function cfPreview(){
+    var box = cfEl('cfResult'), items = cfItems(), msg = cfProblem(cfEdit.tokens);
+    if (!msg) {
+      var n = cfEval(cfEdit.tokens, function(id){
+        var it = CF_BASE.concat(items).filter(function(x){ return x.id === id; })[0];
+        var el = cfEl('cfTest').querySelector('[data-k="' + id + '"]');
+        var v = cfNumOf(el && el.value);
+        return it && it.unit === 'pct' ? v / 100 : v;
+      });
+      if (!isFinite(n)) msg = '0で割る計算になっています';
+      else { box.className = 'cf-result'; box.textContent = '→ ' + yen(Math.max(0, n)) + (n < 0 ? '（マイナスは0円になります）' : ''); return; }
+    }
+    box.className = 'cf-result ng';
+    box.textContent = msg;
+  }
+  function cfUsedBy(itemId){
+    if (cfUses(cfEdit.tokens, itemId)) return '作成中の式';
+    var f = (state.settings.customFormulas || []).filter(function(x){ return cfUses(x.tokens, itemId); })[0];
+    return f ? '「' + f.name + '」' : '';
+  }
+  function cfItemForm(it){
+    cfEdit.itemId = it ? it.id : null;
+    cfEl('cfItemTitle').textContent = it ? '「' + it.name + '」を直す' : '項目を増やす';
+    cfEl('cfItemName').value = it ? it.name : '';
+    cfEl('cfItemUnit').value = it ? it.unit : 'yen';
+    cfEl('cfItemUnit').disabled = !!(it && cfUsedBy(it.id));   // 使用中は種類を変えられない（計算が変わるため）
+    cfEl('cfItemDef').value = (it && it.def != null) ? it.def : '';
+    cfEl('cfItemSave').textContent = it ? '変更を保存' : '項目を追加';
+    var list = cfEl('cfItemList'); list.innerHTML = '';
+    cfItems().forEach(function(x){
+      list.appendChild(cfMakeRow(x.name, (x.unit === 'yen' ? '円' : x.unit === 'pct' ? '%' : '数') + (x.def != null ? '・いつもの値 ' + cfFmt(x.def, x.unit) : ''), function(){ cfItemForm(x); }, function(){
+        var by = cfUsedBy(x.id);
+        if (by) { toast(by + 'で使用中のため消せません'); return; }
+        state.settings.customItems = cfItems().filter(function(y){ return y.id !== x.id; });
+        cfAfterChange(); cfItemForm(null); cfRender();
+        toast('項目を削除しました');
+      }));
+    });
+  }
+  cfEl('cfNew').addEventListener('click', function(){ cfOpenBuilder(null); });
+  cfEl('cfCancel').addEventListener('click', cfCloseBuilder);
+  cfEl('cfBack').addEventListener('click', function(){ cfEdit.tokens.pop(); cfRender(); });
+  cfEl('cfClear').addEventListener('click', function(){ cfEdit.tokens = []; cfRender(); });
+  cfEl('cfTest').addEventListener('input', cfPreview);
+  function cfAddNumber(pct){
+    var n = parseFloat(cfEl('cfNum').value);
+    if (isNaN(n) || n < 0) { toast('数字を入力してください'); return; }
+    cfEl('cfNum').value = '';
+    cfPush({ t:'n', v:n, p:pct });
+  }
+  cfEl('cfNumAdd').addEventListener('click', function(){ cfAddNumber(false); });
+  cfEl('cfPctAdd').addEventListener('click', function(){ cfAddNumber(true); });
+  cfEl('cfItemClose').addEventListener('click', function(){ cfEl('cfItemBox').style.display = 'none'; });
+  cfEl('cfItemSave').addEventListener('click', function(){
+    var name = cfEl('cfItemName').value.trim(), def = parseFloat(cfEl('cfItemDef').value), id = cfEdit.itemId;
+    if (!name) { toast('項目の名前を入力してください'); return; }
+    if (CF_BASE.concat(cfItems()).some(function(x){ return x.name === name && x.id !== id; })) { toast('同じ名前の項目があります'); return; }
+    var it = { id: id || 'i' + Date.now(), name: name, unit: cfEl('cfItemUnit').value, def: isNaN(def) ? null : def };
+    state.settings.customItems = id ? cfItems().map(function(x){ return x.id === id ? it : x; }) : cfItems().concat([it]);
+    cfAfterChange(); cfItemForm(null); cfRender();
+    toast(id ? '項目を変更しました' : '「' + name + '」を追加しました');
+  });
+  cfEl('cfSave').addEventListener('click', function(){
+    var name = cfEl('cfName').value.trim(), msg = cfProblem(cfEdit.tokens), id = cfEdit.id;
+    var list = state.settings.customFormulas || [];
+    if (msg) { toast(msg); return; }
+    if (!name) { toast('計算式の名前を入力してください'); cfEl('cfName').focus(); return; }
+    if (list.some(function(x){ return x.name === name && x.id !== id; })) { toast('同じ名前の計算式があります'); return; }
+    var f = { id: id || 'F' + Date.now(), name: name, tokens: cfEdit.tokens.slice() };
+    state.settings.customFormulas = id ? list.map(function(x){ return x.id === id ? f : x; }) : list.concat([f]);
+    cfCloseBuilder();
+    cfAfterChange();
+    toast('計算式を保存しました');
+  });
+  renderCustomFormulaList();
 
   // 時間帯別の時給（上級者向け）
   function renderWageBandList(){
@@ -1744,15 +2204,19 @@
     } else if (r.type === 'commission') {
       fieldsHtml =
         '<div class="form-row">' +
-        '<div class="form-group"><label>売上（円）</label><input type="number" class="ef-revenue" value="' + r.revenue + '" inputmode="numeric"></div>' +
+        '<div class="form-group ef-revenue-group"><label>売上（円）</label><input type="number" class="ef-revenue" value="' + (r.revenue == null ? '' : r.revenue) + '" inputmode="numeric"></div>' +
         '<div class="form-group ef-expense-group"><label>経費（円）</label><input type="number" class="ef-expense" value="' + (r.expense == null ? '' : r.expense) + '" placeholder="未入力でもOK" inputmode="numeric"></div>' +
         '</div>' +
+        '<div class="form-row s1 ef-extra-group"><div class="form-group"><label>貰える経費（円・なければ空欄でOK）</label><input type="number" class="ef-extra" value="' + (r.extra == null ? '' : r.extra) + '" placeholder="0" inputmode="numeric"></div></div>' +
+        '<div class="form-row ef-custom-items"></div>' +
         '<div class="form-row">' +
-        '<div class="form-group"><label>歩合率（%）</label><input type="number" class="ef-rate" value="' + r.rate + '" inputmode="numeric"></div>' +
+        '<div class="form-group ef-rate-group"><label>歩合率（%）</label><input type="number" class="ef-rate" value="' + r.rate + '" inputmode="numeric"></div>' +
         '<div class="form-group"><label>計算式</label><select class="ef-formula">' +
-        '<option value="A"' + (r.formula === 'A' || !r.formula ? ' selected' : '') + '>(売上−経費)×歩合率</option>' +
+        '<option value="A"' + (!r.custom && (r.formula === 'A' || !r.formula) ? ' selected' : '') + '>(売上−経費)×歩合率</option>' +
         '<option value="B"' + (r.formula === 'B' ? ' selected' : '') + '>売上×歩合率−経費</option>' +
         '<option value="C"' + (r.formula === 'C' ? ' selected' : '') + '>売上×歩合率のみ（経費考慮なし）</option>' +
+        '<option value="D"' + (r.formula === 'D' ? ' selected' : '') + '>(売上＋貰える経費−経費)×歩合率</option>' +
+        efCustomOptions(r) +
         '</select></div>' +
         '</div>';
     } else if (r.type === 'hourly') {
@@ -1795,9 +2259,15 @@
 
     if (r.type === 'commission') {
       var efFormulaSel = editPanel.querySelector('.ef-formula');
-      var efExpenseGroup = editPanel.querySelector('.ef-expense-group');
       var toggleEfExpense = function(){
-        efExpenseGroup.style.display = efFormulaSel.value === 'C' ? 'none' : '';
+        var f = efFormulaSel.value, spec = efSpec(r, f);
+        var show = function(c, on){ editPanel.querySelector(c).style.display = on ? '' : 'none'; };
+        show('.ef-revenue-group', !spec || cfUses(spec.tokens, 'revenue'));
+        show('.ef-expense-group', spec ? cfUses(spec.tokens, 'expense') : f !== 'C');
+        show('.ef-extra-group', spec ? cfUses(spec.tokens, 'extra') : f === 'D');
+        show('.ef-rate-group', !spec || cfUses(spec.tokens, 'rate'));
+        editPanel.querySelector('.ef-custom-items').innerHTML = spec ? cfItemInputs(spec, f === 'KEEP' ? (r.vals || {}) : null) : '';
+        show('.ef-custom-items', !!(spec && spec.items.length));
       };
       toggleEfExpense();
       efFormulaSel.addEventListener('change', toggleEfExpense);
@@ -1810,21 +2280,32 @@
         r.amount = amt;
         r.detail = '日当 ' + yen(amt);
       } else if (r.type === 'commission') {
+        var efS = efSpec(r, editPanel.querySelector('.ef-formula').value);
+        if (efS) {
+          var ev = function(c){ return editPanel.querySelector(c).value; };
+          var efRes = cfCompute(efS, { revenue: ev('.ef-revenue'), expense: ev('.ef-expense'), extra: ev('.ef-extra'), rate: ev('.ef-rate'), vals: cfReadItems(editPanel) });
+          if (efRes.error) { toast(efRes.error); return; }
+          Object.assign(r, efRes.fields);
+        } else {
         var revenue = parseFloat(editPanel.querySelector('.ef-revenue').value) || 0;
         var expenseStr = editPanel.querySelector('.ef-expense').value;
         var rate = parseFloat(editPanel.querySelector('.ef-rate').value);
         var formulaSel2 = editPanel.querySelector('.ef-formula').value;
-        var formula = (formulaSel2 === 'B' || formulaSel2 === 'C') ? formulaSel2 : 'A';
+        var formula = normFormula(formulaSel2);
         if (isNaN(rate)) rate = state.settings.rate || 60;
         var pending = (formula !== 'C') && (expenseStr === '' || expenseStr === null);
         var expense = pending ? 0 : (parseFloat(expenseStr) || 0);
+        var extra = (formula === 'D') ? (parseFloat(editPanel.querySelector('.ef-extra').value) || 0) : 0;
         r.revenue = revenue;
         r.rate = rate;
         r.formula = formula;
+        r.extra = (formula === 'D') ? extra : null;
         r.pending = pending;
         r.expense = (formula === 'C') ? null : (pending ? null : expense);
-        r.amount = computeCommission(revenue, expense, rate, formula, pending);
-        r.detail = commissionDetail(revenue, expense, rate, formula, pending);
+        r.amount = computeCommission(revenue, expense, rate, formula, pending, extra);
+        r.detail = commissionDetail(revenue, expense, rate, formula, pending, extra);
+        delete r.custom; delete r.vals;
+        }
       } else if (r.type === 'hourly') {
         var wage = parseFloat(editPanel.querySelector('.ef-wage').value) || 0;
         if (editPanel.querySelector('.ef-start')) {
@@ -1899,13 +2380,22 @@
     var totalRevenue = pendingRecords.reduce(function(s, r){ return s + r.revenue; }, 0);
     if (totalRevenue <= 0) { toast('売上合計が0円です'); return; }
     var expenseTotal = parseFloat(document.getElementById('bulk-expense-total').value) || 0;
+    var bulkSkipped = 0;
     pendingRecords.forEach(function(r){
       var share = r.revenue / totalRevenue;
       var expShare = expenseTotal * share;
+      if (r.custom) {
+        var bres = cfCompute(r.custom, { revenue: r.revenue, expense: expShare, extra: r.extra, rate: r.rate, vals: r.vals }, true);
+        if (bres.error) { bulkSkipped++; return; }
+        Object.assign(r, bres.fields);
+        return;
+      }
       r.expense = expShare;
-      r.amount = computeCommission(r.revenue, expShare, r.rate, r.formula, false);
+      r.amount = computeCommission(r.revenue, expShare, r.rate, r.formula, false, r.extra);
       r.pending = false;
-      r.detail = (r.formula === 'B')
+      r.detail = (r.formula === 'D')
+        ? ('売上' + yen(r.revenue) + ' ＋貰える経費' + yen(r.extra || 0) + ' −経費' + yen(expShare) + '（按分）×' + r.rate + '%')
+        : (r.formula === 'B')
         ? ('売上' + yen(r.revenue) + ' ×' + r.rate + '% − 経費' + yen(expShare) + '（按分）')
         : (r.formula === 'C')
           ? ('売上' + yen(r.revenue) + ' ×' + r.rate + '%（経費なし）')
@@ -1914,7 +2404,7 @@
     saveRecords();
     document.getElementById('bulk-expense-total').value = '';
     renderHistory();
-    toast('経費をまとめて確定しました（' + pendingRecords.length + '件）');
+    toast('経費をまとめて確定しました（' + (pendingRecords.length - bulkSkipped) + '件）' + (bulkSkipped ? ' 計算できない記録' + bulkSkipped + '件' : ''));
   });
 
   // 書き出し（PDF・CSV）
@@ -2293,7 +2783,13 @@
     document.getElementById('set-rate').value = state.settings.rate || 60;
     document.getElementById('set-hourly').value = state.settings.hourly || 1200;
     document.getElementById('set-closing').value = state.settings.closingDay || '';
-    document.getElementById('set-formula').value = state.settings.commissionFormula || 'A';
+    refreshFormulaOptions();
+    document.getElementById('set-formula').value = normFormula(state.settings.commissionFormula);
+    document.getElementById('comm-formula').value = normFormula(state.settings.commissionFormula);
+    document.getElementById('formulaHint').textContent = formulaHintText(document.getElementById('comm-formula').value);
+    updateExpenseVisibility();
+    cfCloseBuilder();
+    renderCustomFormulaList();
     refreshClientOptions();
     renderClientMgmtList();
     renderTemplateChips();
